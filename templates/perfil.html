@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Mi Perfil{% endblock %}
+{% block page_title %}Mi Perfil{% endblock %}
+{% block page_subtitle %}Configuración de cuenta{% endblock %}
+
+{% block extra_styles %}
+.perfil-layout { max-width: 700px; margin: 0 auto; }
+.avatar-big { width:90px; height:90px; border-radius:50%;
+              background:linear-gradient(135deg,var(--accent2),var(--purple));
+              display:flex; align-items:center; justify-content:center;
+              font-size:32px; font-weight:700; color:#fff; margin:0 auto 16px;
+              border:3px solid var(--border2); overflow:hidden; }
+.avatar-big img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
+.fg { margin-bottom:16px; }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.sec-title { font-size:11px; font-weight:700; color:var(--txt3); text-transform:uppercase;
+             letter-spacing:0.5px; margin:24px 0 14px; border-bottom:1px solid var(--border); padding-bottom:6px; }
+textarea.input { resize:vertical; min-height:80px; font-family:'Inter',sans-serif; }
+.msg-p { font-size:13px; font-weight:600; padding:10px; border-radius:6px; margin-top:12px; display:none; text-align:center; }
+.msg-p.ok { background:rgba(16,185,129,0.08); color:#34d399; display:block; }
+.msg-p.err { background:rgba(239,68,68,0.08); color:#f87171; display:block; }
+/* Toggle notificaciones */
+.toggle-row { display:flex; justify-content:space-between; align-items:center;
+              padding:12px 0; border-bottom:1px solid var(--border); }
+.toggle-row:last-child { border-bottom:none; }
+.toggle-lbl { font-size:13px; color:var(--txt); }
+.toggle-lbl small { display:block; font-size:11px; color:var(--txt3); margin-top:2px; }
+.toggle { position:relative; width:40px; height:22px; flex-shrink:0; }
+.toggle input { opacity:0; width:0; height:0; }
+.toggle-slider { position:absolute; inset:0; background:var(--border2); border-radius:11px;
+                 cursor:pointer; transition:0.2s; }
+.toggle-slider:before { content:''; position:absolute; width:16px; height:16px; left:3px; top:3px;
+                         background:#fff; border-radius:50%; transition:0.2s; }
+.toggle input:checked + .toggle-slider { background:var(--accent2); }
+.toggle input:checked + .toggle-slider:before { transform:translateX(18px); }
+.preview-img { width:100%; height:90px; object-fit:cover; border-radius:6px; margin-bottom:8px; display:none; border:1px solid var(--border2); }
+@media(max-width:600px){ .form-row{ grid-template-columns:1fr; } }
+{% endblock %}
+
+{% block content %}
+<div class="perfil-layout">
+  <div class="card">
+    <div class="card-body">
+      <div class="avatar-big" id="av-big"><span id="av-ini">?</span></div>
+      <div style="text-align:center;margin-bottom:8px;">
+        <div style="font-size:18px;font-weight:700;color:#fff;" id="p-nombre-disp">—</div>
+        <div style="margin-top:6px;"><span class="chip chip-blue" id="p-rol-chip">—</span></div>
+        <div style="font-size:12px;color:var(--txt3);margin-top:6px;" id="p-correo-disp">—</div>
+      </div>
+
+      <div class="sec-title">Información Personal</div>
+      <div class="fg">
+        <label class="label">Nombre completo</label>
+        <input type="text" id="p-nombre" class="input" placeholder="Tu nombre completo">
+      </div>
+      <div class="fg">
+        <label class="label">Teléfono / WhatsApp</label>
+        <input type="text" id="p-telefono" class="input" placeholder="+56 9 XXXX XXXX">
+      </div>
+
+      <div class="sec-title">Información Profesional</div>
+      <div class="form-row">
+        <div class="fg">
+          <label class="label">Cargo / Especialidad</label>
+          <input type="text" id="p-cargo" class="input" placeholder="Inspector Civil, Soldadura...">
+        </div>
+        <div class="fg">
+          <label class="label">Empresa</label>
+          <input type="text" id="p-empresa" class="input" placeholder="OCA Global S.A.">
+        </div>
+      </div>
+
+      <div class="sec-title" data-i18n="prof_photo">Foto de Perfil</div>
+      <div class="fg">
+        <label class="label" data-i18n="prof_photo_label">Subir imagen</label>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <label for="p-avatar-file" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;
+            background:var(--bg3);border:1px solid var(--border2);border-radius:7px;
+            cursor:pointer;font-size:12px;color:var(--txt2);transition:.15s;"
+            onmouseover="this.style.borderColor='var(--accent)'"
+            onmouseout="this.style.borderColor='var(--border2)'">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span data-i18n="prof_choose_file">Elegir archivo</span>
+          </label>
+          <input type="file" id="p-avatar-file" accept="image/*" style="display:none" onchange="handleAvatarFile(this)">
+          <span id="p-avatar-filename" style="font-size:12px;color:var(--txt3);" data-i18n-placeholder="prof_no_file">Sin archivo seleccionado</span>
+        </div>
+        <img id="prev-img" class="preview-img" style="margin-top:10px;">
+        <!-- Hidden field stores base64 data URL -->
+        <input type="hidden" id="p-avatar">
+      </div>
+
+      <div class="sec-title">Bio</div>
+      <div class="fg">
+        <textarea id="p-bio" class="input" placeholder="Tu experiencia profesional..."></textarea>
+      </div>
+
+      <div class="sec-title">Notificaciones</div>
+      <div class="toggle-row">
+        <div class="toggle-lbl">
+          Recibir reporte semanal por email
+          <small>PDF ejecutivo con KPIs — enviado cada lunes a las 08:00</small>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="p-reporte-semanal" checked>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+      <button class="btn btn-primary" style="width:100%;margin-top:16px;" onclick="guardar()">Guardar Cambios</button>
+      <div id="msg-p" class="msg-p"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let _p = {};
+
+async function cargar(){
+  _p = await fetch('/api/perfil').then(r=>r.json());
+  document.getElementById('p-nombre').value   = _p.nombre||'';
+  document.getElementById('p-telefono').value = _p.telefono||'';
+  document.getElementById('p-cargo').value    = _p.cargo||'';
+  document.getElementById('p-empresa').value  = _p.empresa||'';
+  document.getElementById('p-bio').value      = _p.bio||'';
+  document.getElementById('p-avatar').value   = _p.avatar_url||'';
+  document.getElementById('p-reporte-semanal').checked = _p.recibir_reporte_semanal !== false;
+
+  const ini = (_p.nombre||'?').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+  document.getElementById('av-ini').textContent = ini;
+  document.getElementById('p-nombre-disp').textContent = _p.nombre||'—';
+  document.getElementById('p-correo-disp').textContent = _p.correo||'—';
+
+  const chip = document.getElementById('p-rol-chip');
+  const rolMap = {superadmin:' SUPERADMIN',admin:'ADMINISTRADOR',supervisor:'SUPERVISOR',trabajador:'INSPECTOR'};
+  chip.textContent = rolMap[_p.rol]||(_p.rol||'').toUpperCase();
+  chip.className = 'chip ' + (_p.rol==='admin'||_p.rol==='superadmin'?'chip-red':_p.rol==='supervisor'?'chip-green':'chip-blue');
+
+  if(_p.avatar_url) {
+    document.getElementById('p-avatar').value = _p.avatar_url;
+    prev(_p.avatar_url);
+    if(_p.avatar_url.startsWith('data:')) {
+      document.getElementById('p-avatar-filename').textContent = '✓ Foto guardada';
+    }
+  }
+}
+
+function prev(url){
+  const img=document.getElementById('prev-img');
+  const av=document.getElementById('av-big');
+  if(url){
+    img.src=url; img.style.display='block';
+    const ini=document.getElementById('av-ini').textContent;
+    av.innerHTML=`<img src="${url}" onerror="this.parentElement.innerHTML='<span>${ini}</span>'">`;
+  } else { img.style.display='none'; }
+}
+
+function handleAvatarFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  document.getElementById('p-avatar-filename').textContent = file.name;
+
+  // Resize to 200x200 using canvas, convert to compact JPEG data URL
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const imgEl = new Image();
+    imgEl.onload = function() {
+      const canvas = document.createElement('canvas');
+      const SIZE = 200;
+      canvas.width = SIZE; canvas.height = SIZE;
+      const ctx = canvas.getContext('2d');
+      // Draw centered crop
+      const ratio = Math.min(imgEl.width, imgEl.height);
+      const sx = (imgEl.width - ratio) / 2;
+      const sy = (imgEl.height - ratio) / 2;
+      ctx.drawImage(imgEl, sx, sy, ratio, ratio, 0, 0, SIZE, SIZE);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      document.getElementById('p-avatar').value = dataUrl;
+      prev(dataUrl);
+    };
+    imgEl.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function guardar(){
+  const payload={
+    nombre:document.getElementById('p-nombre').value.trim(),
+    telefono:document.getElementById('p-telefono').value.trim(),
+    cargo:document.getElementById('p-cargo').value.trim(),
+    empresa:document.getElementById('p-empresa').value.trim(),
+    avatar_url:document.getElementById('p-avatar').value.trim(),
+    bio:document.getElementById('p-bio').value.trim(),
+    recibir_reporte_semanal: document.getElementById('p-reporte-semanal').checked,
+  };
+  if(!payload.nombre){ msgP('✕ El nombre no puede estar vacío.','err'); return; }
+  const r=await fetch('/api/perfil',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(r=>r.json());
+  if(r.success){
+    msgP('✓ Perfil actualizado correctamente.','ok');
+    toast('✓ Perfil guardado');
+    setTimeout(()=>location.reload(),1000);
+  } else msgP('✕ '+r.error,'err');
+}
+
+function msgP(t,tipo){ const e=document.getElementById('msg-p'); e.textContent=t; e.className='msg-p '+tipo; }
+
+document.addEventListener('DOMContentLoaded', cargar);
+</script>
+{% endblock %}

@@ -1,0 +1,61 @@
+# ── Secrets & credentials ─────────────────────────────
+.env
+*.env
+.env.local
+.env.production
+secrets.json
+credentials.json
+service_account*.json
+
+# ── Python ────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# ── Uploads & generated files ─────────────────────────
+uploads/
+pdfs_descargados/
+reportes/
+*.pdf
+*.zip
+*.log
+
+# ── Temp / debug files ────────────────────────────────
+_debug.txt
+_e.txt
+_tmp_result.txt
+CAKITA.txt
+ARCHIVO DEPLOY TERMINAL.txt
+*.txt
+!requirements.txt
+monitor.log
+worker.log
+fix_translations.py
+generar_reporte_prueba.py
+evaluar_prompts.py
+run_gcloud.py
+python
+
+# ── IDE & OS ──────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── GCloud ────────────────────────────────────────────
+.gcloudignore
+
+# ── Virtual env ───────────────────────────────────────
+venv/
+env/
+.venv/

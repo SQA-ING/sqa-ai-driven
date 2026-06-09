@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SQA AI-Driven — Access</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:     #0a0f1e;
+      --bg2:    #0f172a;
+      --bg3:    #1e293b;
+      --accent: #38bdf8;
+      --accent2:#0284c7;
+      --green:  #10b981;
+      --border: #1e293b;
+      --border2:#334155;
+      --txt:    #f1f5f9;
+      --txt2:   #94a3b8;
+      --txt3:   #64748b;
+    }
+    html, body { height: 100%; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg);
+           color: var(--txt); display: flex; min-height: 100vh; }
+
+    /* ── LANG SWITCH ── */
+    .lang-switch {
+      position: fixed; top: 16px; right: 20px; z-index: 100;
+      display: flex; align-items: center; gap: 4px;
+      background: rgba(15,23,42,0.85); border: 1px solid var(--border2);
+      border-radius: 24px; padding: 4px; backdrop-filter: blur(12px);
+    }
+    .lang-btn {
+      padding: 5px 14px; border-radius: 20px; border: none; cursor: pointer;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.3px;
+      font-family: 'Inter', sans-serif; transition: all .2s;
+      color: var(--txt3); background: transparent;
+    }
+    .lang-btn.active {
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color: #fff; box-shadow: 0 2px 8px rgba(56,189,248,0.35);
+    }
+    .lang-btn:not(.active):hover { color: var(--txt); background: rgba(255,255,255,0.05); }
+
+    /* ── LEFT PANEL ── */
+    .panel-left {
+      flex: 1;
+      background: linear-gradient(135deg, #0a0f1e 0%, #0f172a 50%, #0c1a2e 100%);
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 48px 52px; position: relative; overflow: hidden; min-height: 100vh;
+    }
+    .panel-left::before {
+      content: ''; position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(56,189,248,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56,189,248,0.04) 1px, transparent 1px);
+      background-size: 48px 48px; pointer-events: none;
+    }
+    .panel-left::after {
+      content: ''; position: absolute; width: 400px; height: 400px;
+      background: radial-gradient(circle, rgba(56,189,248,0.08) 0%, transparent 70%);
+      bottom: -80px; right: -80px; pointer-events: none;
+    }
+    .brand { position: relative; z-index: 1; }
+    .brand-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 48px; }
+    .brand-icon {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      border-radius: 9px; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 16px rgba(56,189,248,0.25);
+    }
+    .brand-icon svg { width: 20px; height: 20px; color: #fff; }
+    .brand-name { font-size: 13px; font-weight: 700; letter-spacing: 0.5px;
+                  color: var(--txt2); text-transform: uppercase; }
+    .brand-name span { color: var(--accent); }
+
+    .hero-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.2);
+      color: #34d399; font-size: 11px; font-weight: 700; padding: 5px 12px;
+      border-radius: 20px; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 20px;
+    }
+    .hero-tag::before {
+      content: ''; width: 6px; height: 6px;
+      background: #34d399; border-radius: 50%; animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
+
+    .hero-title { font-size: 36px; font-weight: 800; line-height: 1.15;
+                  letter-spacing: -0.5px; margin-bottom: 18px; }
+    .hero-title .hl { color: var(--accent); }
+    .hero-desc { font-size: 14px; color: var(--txt2); line-height: 1.7;
+                 max-width: 380px; margin-bottom: 36px; }
+    .feature-list { display: flex; flex-direction: column; gap: 14px; }
+    .feature-item { display: flex; align-items: center; gap: 12px;
+                    font-size: 13px; color: var(--txt2); }
+    .feature-item svg { width: 16px; height: 16px; color: var(--accent); flex-shrink: 0; }
+
+    .client-logos { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .client-pill {
+      background: var(--bg3); border: 1px solid var(--border2); border-radius: 6px;
+      padding: 5px 12px; font-size: 11px; font-weight: 700; color: var(--txt3);
+      font-family: 'JetBrains Mono', monospace; letter-spacing: 0.3px;
+    }
+
+    /* Gemini badge */
+    .gemini-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: linear-gradient(135deg, rgba(139,92,246,0.12), rgba(56,189,248,0.12));
+      border: 1px solid rgba(139,92,246,0.25); border-radius: 8px;
+      padding: 8px 14px; margin-top: 28px;
+    }
+    .gemini-badge-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: linear-gradient(135deg, #a78bfa, #38bdf8);
+      animation: pulse 2s infinite;
+    }
+    .gemini-badge span { font-size: 12px; color: var(--txt2); font-weight: 500; }
+    .gemini-badge strong { color: #a78bfa; }
+
+    /* ── RIGHT PANEL ── */
+    .panel-right {
+      width: 460px; background: var(--bg2); border-left: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      padding: 48px 40px; min-height: 100vh;
+    }
+    .form-box { width: 100%; max-width: 360px; }
+    .form-header { margin-bottom: 32px; }
+    .form-title { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+    .form-sub { font-size: 13px; color: var(--txt3); }
+    .form-group { margin-bottom: 18px; }
+    .form-group label {
+      display: block; font-size: 11px; font-weight: 700; color: var(--txt3);
+      text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 7px;
+    }
+    .input-wrap { position: relative; }
+    .input-icon {
+      position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+      color: var(--txt3); display: flex; pointer-events: none;
+    }
+    .input-icon svg { width: 15px; height: 15px; }
+    .input-field {
+      width: 100%; background: var(--bg3); border: 1px solid var(--border2);
+      color: var(--txt); padding: 11px 14px 11px 40px; border-radius: 7px;
+      font-size: 13px; font-family: 'Inter', sans-serif; outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .input-field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56,189,248,.1); }
+    .input-field::placeholder { color: var(--txt3); }
+    .btn-login {
+      width: 100%; background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color: #fff; border: none; padding: 13px; border-radius: 7px; font-size: 13px;
+      font-weight: 700; letter-spacing: 0.3px; cursor: pointer;
+      transition: opacity .2s, transform .1s; font-family: 'Inter', sans-serif;
+      margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: 0 4px 16px rgba(56,189,248,0.25);
+    }
+    .btn-login:hover { opacity: .92; }
+    .btn-login:active { transform: scale(.99); }
+    .btn-login svg { width: 16px; height: 16px; }
+    .error-box {
+      background: rgba(239,68,68,.07); border: 1px solid rgba(239,68,68,.2);
+      color: #f87171; padding: 11px 14px; border-radius: 7px; font-size: 12px;
+      margin-bottom: 20px; display: flex; align-items: center; gap: 8px;
+    }
+    .error-box svg { width: 15px; height: 15px; flex-shrink: 0; }
+    .divider {
+      display: flex; align-items: center; gap: 12px; margin: 24px 0;
+      color: var(--txt3); font-size: 11px;
+    }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border2); }
+    .register-link { text-align: center; font-size: 13px; color: var(--txt3); }
+    .register-link a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .register-link a:hover { text-decoration: underline; }
+    .security-note {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      font-size: 11px; color: var(--txt3); margin-top: 24px;
+    }
+    .security-note svg { width: 13px; height: 13px; color: var(--green); }
+
+    @media (max-width: 768px) {
+      body { flex-direction: column; }
+      .panel-left { display: none; }
+      .panel-right { width: 100%; padding: 40px 24px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Language switch -->
+<div class="lang-switch" id="lang-switch">
+  <button class="lang-btn" id="btn-es" onclick="setLang('es')">ES</button>
+  <button class="lang-btn" id="btn-en" onclick="setLang('en')">EN</button>
+</div>
+
+<!-- LEFT: Branding -->
+<div class="panel-left">
+  <div class="brand">
+    <div class="brand-logo">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <span class="brand-name">SQA <span>AI-Driven</span></span>
+    </div>
+
+    <div class="hero-tag" id="hero-tag">Sistema activo · v3.0</div>
+
+    <h1 class="hero-title" id="hero-title">
+      Inspección inteligente<br>para <span class="hl" id="hero-hl">minería crítica</span>
+    </h1>
+
+    <p class="hero-desc" id="hero-desc">
+      Plataforma de control de calidad impulsada por Gemini AI.
+      Procesa informes de inspección, detecta no conformidades y
+      genera alertas en tiempo real para proyectos mineros de gran escala.
+    </p>
+
+    <div class="feature-list">
+      <div class="feature-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span data-i18n-login="feat1">Análisis automático de PDFs con Gemini 2.5 Flash</span>
+      </div>
+      <div class="feature-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span data-i18n-login="feat2">14 normativas ASME · AWS · API indexadas con IA</span>
+      </div>
+      <div class="feature-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span data-i18n-login="feat3">Agente SQA con tool calling en tiempo real</span>
+      </div>
+      <div class="feature-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span data-i18n-login="feat4">Alertas automáticas vía Slack y notificaciones push</span>
+      </div>
+      <div class="feature-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span data-i18n-login="feat5">Órdenes de inspección con checklist inteligente</span>
+      </div>
+    </div>
+
+    <div class="gemini-badge">
+      <div class="gemini-badge-dot"></div>
+      <span><strong>Gemini 2.5 Flash</strong> · <span data-i18n-login="powered">Análisis en tiempo real</span></span>
+    </div>
+  </div>
+
+  <div>
+    <div style="font-size:11px;color:var(--txt3);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px;"
+         data-i18n-login="industries">Industrias que inspecciona</div>
+    <div class="client-logos">
+      <div class="client-pill" data-i18n-login="ind1">Gran Minería</div>
+      <div class="client-pill">Oil &amp; Gas</div>
+      <div class="client-pill" data-i18n-login="ind2">Infraestructura</div>
+    </div>
+  </div>
+</div>
+
+<!-- RIGHT: Form -->
+<div class="panel-right">
+  <div class="form-box">
+
+    <div class="form-header">
+      <h2 class="form-title" data-i18n-login="form_title">Iniciar sesión</h2>
+      <p class="form-sub" data-i18n-login="form_sub">Acceso restringido a personal autorizado</p>
+    </div>
+
+    {% if error %}
+    <div class="error-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      {{ error }}
+    </div>
+    {% endif %}
+
+    <form method="POST" action="/login">
+      <div class="form-group">
+        <label data-i18n-login="label_email">Correo corporativo</label>
+        <div class="input-wrap">
+          <span class="input-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+              <polyline points="22,6 12,13 2,6"/>
+            </svg>
+          </span>
+          <input type="email" name="correo" class="input-field" required
+                 placeholder="user@company.com" autocomplete="email"
+                 id="input-email">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label data-i18n-login="label_pass">Contraseña</label>
+        <div class="input-wrap">
+          <span class="input-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </span>
+          <input type="password" name="password" class="input-field" required
+                 placeholder="••••••••" autocomplete="current-password">
+        </div>
+      </div>
+
+      <button type="submit" class="btn-login">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+          <polyline points="10 17 15 12 10 7"/>
+          <line x1="15" y1="12" x2="3" y2="12"/>
+        </svg>
+        <span data-i18n-login="btn_login">Ingresar al sistema</span>
+      </button>
+    </form>
+
+    <div class="divider"><span data-i18n-login="or">o</span></div>
+
+    <div class="register-link">
+      <span data-i18n-login="no_account">¿No tiene cuenta?</span>
+      <a href="/registro" data-i18n-login="request_access">Solicitar acceso</a>
+    </div>
+
+    <div class="security-note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      </svg>
+      <span data-i18n-login="security">Conexión cifrada · Acceso auditado</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const LOGIN_T = {
+  es: {
+    hero_tag:       'Sistema activo · v3.0',
+    hero_title:     'Inspección inteligente<br>para ',
+    hero_hl:        'minería crítica',
+    hero_desc:      'Plataforma de control de calidad impulsada por Gemini AI. Procesa informes de inspección, detecta no conformidades y genera alertas en tiempo real para proyectos mineros de gran escala.',
+    feat1:          'Análisis automático de PDFs con Gemini 2.5 Flash',
+    feat2:          '14 normativas ASME · AWS · API indexadas con IA',
+    feat3:          'Agente SQA con tool calling en tiempo real',
+    feat4:          'Alertas automáticas vía Slack y notificaciones push',
+    feat5:          'Órdenes de inspección con checklist inteligente',
+    powered:        'Análisis en tiempo real',
+    industries:     'Industrias que inspecciona',
+    ind1:           'Gran Minería',
+    ind2:           'Infraestructura',
+    form_title:     'Iniciar sesión',
+    form_sub:       'Acceso restringido a personal autorizado',
+    label_email:    'Correo corporativo',
+    label_pass:     'Contraseña',
+    btn_login:      'Ingresar al sistema',
+    or:             'o',
+    no_account:     '¿No tiene cuenta?',
+    request_access: 'Solicitar acceso',
+    security:       'Conexión cifrada · Acceso auditado',
+    email_ph:       'usuario@empresa.cl',
+  },
+  en: {
+    hero_tag:       'System active · v3.0',
+    hero_title:     'Intelligent inspection<br>for ',
+    hero_hl:        'critical mining',
+    hero_desc:      'AI-driven quality control platform powered by Gemini. Processes inspection reports, detects non-conformities and generates real-time alerts for large-scale mining projects.',
+    feat1:          'Automatic PDF analysis with Gemini 2.5 Flash',
+    feat2:          '14 standards — ASME · AWS · API indexed with AI',
+    feat3:          'SQA Agent with real-time tool calling',
+    feat4:          'Automatic alerts via Slack and push notifications',
+    feat5:          'Inspection orders with intelligent checklist',
+    powered:        'Real-time analysis',
+    industries:     'Industries covered',
+    ind1:           'Large-Scale Mining',
+    ind2:           'Infrastructure',
+    form_title:     'Sign in',
+    form_sub:       'Restricted to authorized personnel',
+    label_email:    'Corporate email',
+    label_pass:     'Password',
+    btn_login:      'Access system',
+    or:             'or',
+    no_account:     'No account?',
+    request_access: 'Request access',
+    security:       'Encrypted connection · Audited access',
+    email_ph:       'user@company.com',
+  }
+};
+
+function setLang(lang) {
+  localStorage.setItem('sqa_lang', lang);
+  document.documentElement.lang = lang;
+  const T = LOGIN_T[lang];
+
+  // Hero (special: innerHTML for <br>)
+  document.getElementById('hero-tag').textContent  = T.hero_tag;
+  document.getElementById('hero-title').innerHTML  = T.hero_title + '<span class="hl" id="hero-hl">' + T.hero_hl + '</span>';
+  document.getElementById('hero-desc').textContent = T.hero_desc;
+
+  // All data-i18n-login elements
+  document.querySelectorAll('[data-i18n-login]').forEach(el => {
+    const key = el.getAttribute('data-i18n-login');
+    if (T[key] !== undefined) el.textContent = T[key];
+  });
+
+  // Email placeholder
+  const emailInput = document.getElementById('input-email');
+  if (emailInput) emailInput.placeholder = T.email_ph;
+
+  // Active button
+  document.getElementById('btn-es').classList.toggle('active', lang === 'es');
+  document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+}
+
+// Init with stored lang
+document.addEventListener('DOMContentLoaded', () => {
+  const saved = localStorage.getItem('sqa_lang') || 'es';
+  setLang(saved);
+});
+</script>
+
+</body>
+</html>

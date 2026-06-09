@@ -1,0 +1,553 @@
+{% extends "base.html" %}
+{% block title %}Órdenes de Inspección{% endblock %}
+
+{% block extra_styles %}
+/* ── Page ── */
+.oc-topbar { display:flex; align-items:center; justify-content:space-between;
+             flex-wrap:wrap; gap:14px; margin-bottom:22px; }
+.oc-topbar h1 { font-size:1.5rem; font-weight:800; letter-spacing:-.3px; }
+.oc-topbar h1 span { color:var(--accent); }
+.oc-topbar p  { font-size:13px; color:var(--txt3); margin-top:2px; }
+
+/* ── Filters ── */
+.oc-filters { display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+              background:var(--bg2); border:1px solid var(--border); border-radius:10px;
+              padding:12px 16px; margin-bottom:16px; }
+.oc-filters select, .oc-filters input {
+  background:var(--bg3); border:1px solid var(--border2); color:var(--txt);
+  padding:7px 12px; border-radius:7px; font-size:12px; font-family:'Inter',sans-serif;
+  outline:none; transition:border-color .2s; }
+.oc-filters select:focus, .oc-filters input:focus { border-color:var(--accent); }
+.oc-filters input { min-width:220px; }
+.oc-count { margin-left:auto; font-size:12px; color:var(--txt3); white-space:nowrap; }
+
+/* ── Table card ── */
+.oc-table-wrap { background:var(--bg2); border:1px solid var(--border);
+                 border-radius:12px; overflow:hidden; }
+.oc-table { width:100%; border-collapse:collapse; font-size:13px; }
+.oc-table thead th {
+  background:var(--bg3); color:var(--txt3); font-size:10px; font-weight:700;
+  text-transform:uppercase; letter-spacing:.07em; padding:10px 14px;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+  position:sticky; top:0; z-index:1; }
+.oc-table tbody tr { border-bottom:1px solid rgba(30,41,59,0.4);
+                     transition:background .12s; cursor:default; }
+.oc-table tbody tr:last-child { border-bottom:none; }
+.oc-table tbody tr:hover { background:rgba(56,189,248,0.03); }
+.oc-table td { padding:11px 14px; vertical-align:middle; }
+.oc-table td.mono { font-family:'JetBrains Mono',monospace; font-size:12px;
+                    color:var(--accent); font-weight:600; }
+.oc-empty { text-align:center; padding:56px 20px; color:var(--txt3); font-size:13px; }
+.oc-empty svg { opacity:.25; margin-bottom:12px; }
+
+/* ── Badges ── */
+.badge-type { display:inline-block; padding:3px 9px; border-radius:5px; font-size:11px;
+              font-weight:700; font-family:'JetBrains Mono',monospace; letter-spacing:.03em; }
+.bt-fat   { background:rgba(56,189,248,.12); color:#38bdf8; border:1px solid rgba(56,189,248,.2); }
+.bt-itp   { background:rgba(139,92,246,.12); color:#a78bfa; border:1px solid rgba(139,92,246,.2); }
+.bt-visual{ background:rgba(16,185,129,.12); color:#34d399; border:1px solid rgba(16,185,129,.2); }
+.bt-ndt   { background:rgba(245,158,11,.12); color:#fbbf24; border:1px solid rgba(245,158,11,.2); }
+.bt-dim   { background:rgba(239,68,68,.12);  color:#f87171; border:1px solid rgba(239,68,68,.2); }
+.bt-other { background:rgba(100,116,139,.1); color:#94a3b8; border:1px solid rgba(100,116,139,.2); }
+
+.badge-estado { display:inline-flex; align-items:center; gap:5px; padding:3px 10px;
+                border-radius:20px; font-size:11px; font-weight:700; white-space:nowrap; }
+.be-pendiente  { background:rgba(245,158,11,.1); color:#f59e0b; border:1px solid rgba(245,158,11,.25); }
+.be-en_proceso { background:rgba(56,189,248,.1); color:#38bdf8; border:1px solid rgba(56,189,248,.25); }
+.be-completada { background:rgba(16,185,129,.1); color:#10b981; border:1px solid rgba(16,185,129,.25); }
+.be-cancelada  { background:rgba(239,68,68,.1);  color:#ef4444; border:1px solid rgba(239,68,68,.25); }
+
+.badge-prio { display:inline-block; padding:2px 8px; border-radius:4px;
+              font-size:10px; font-weight:700; text-transform:uppercase; }
+.bp-normal  { background:rgba(100,116,139,.12); color:#94a3b8; }
+.bp-alta    { background:rgba(245,158,11,.12); color:#f59e0b; }
+.bp-critica { background:rgba(239,68,68,.14); color:#ef4444; }
+.bp-baja    { background:rgba(16,185,129,.12); color:#10b981; }
+
+/* ── Action buttons ── */
+.tbl-actions { display:flex; align-items:center; gap:6px; }
+.act { display:inline-flex; align-items:center; justify-content:center;
+       gap:5px; padding:5px 10px; border-radius:6px; font-size:11px; font-weight:600;
+       border:1px solid var(--border2); background:var(--bg3); color:var(--txt2);
+       cursor:pointer; font-family:'Inter',sans-serif; transition:all .15s;
+       text-decoration:none; }
+.act:hover { border-color:var(--accent); color:var(--accent); background:rgba(56,189,248,.06); }
+.act.primary { border-color:rgba(56,189,248,.4); color:var(--accent);
+               background:rgba(56,189,248,.07); }
+.act.primary:hover { background:rgba(56,189,248,.15); }
+.act.danger:hover { border-color:#ef4444; color:#ef4444; }
+
+/* ── Modal ── */
+.oc-modal-bg {
+  position:fixed; inset:0; z-index:1000;
+  background:rgba(0,0,0,.65); backdrop-filter:blur(4px);
+  display:flex; align-items:center; justify-content:center;
+  padding:20px; opacity:0; pointer-events:none; transition:opacity .2s; }
+.oc-modal-bg.open { opacity:1; pointer-events:all; }
+.oc-modal {
+  background:var(--bg2); border:1px solid var(--border2); border-radius:16px;
+  padding:28px 30px; width:100%; max-width:600px;
+  box-shadow:0 24px 80px rgba(0,0,0,.5);
+  transform:translateY(16px); transition:transform .25s; }
+.oc-modal-bg.open .oc-modal { transform:translateY(0); }
+.oc-modal-header { display:flex; align-items:center; justify-content:space-between;
+                   margin-bottom:24px; }
+.oc-modal-header h2 { font-size:1.1rem; font-weight:700; }
+.oc-modal-header h2 span { color:var(--accent); }
+.oc-modal-close { width:30px; height:30px; border-radius:8px; border:1px solid var(--border2);
+                  background:var(--bg3); color:var(--txt3); cursor:pointer; font-size:16px;
+                  display:flex; align-items:center; justify-content:center; transition:.15s; }
+.oc-modal-close:hover { border-color:var(--red); color:#ef4444; }
+
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px 18px; }
+.fg-full { grid-column:span 2; }
+.fg label { display:block; font-size:10px; font-weight:700; color:var(--txt3);
+            text-transform:uppercase; letter-spacing:.07em; margin-bottom:6px; }
+.fg select, .fg input, .fg textarea {
+  width:100%; background:var(--bg3); border:1px solid var(--border2);
+  color:var(--txt); padding:9px 12px; border-radius:8px; font-size:13px;
+  font-family:'Inter',sans-serif; outline:none; transition:border-color .2s,box-shadow .2s; }
+.fg select:focus, .fg input:focus, .fg textarea:focus {
+  border-color:var(--accent); box-shadow:0 0 0 3px rgba(56,189,248,.08); }
+.fg select::placeholder, .fg input::placeholder { color:var(--txt3); }
+.fg textarea { resize:vertical; min-height:72px; }
+
+.oc-modal-footer { display:flex; justify-content:flex-end; gap:10px;
+                   margin-top:24px; padding-top:18px; border-top:1px solid var(--border); }
+.btn-cancel { padding:9px 18px; border-radius:8px; border:1px solid var(--border2);
+              background:transparent; color:var(--txt2); cursor:pointer; font-size:13px;
+              font-weight:600; font-family:'Inter',sans-serif; transition:.15s; }
+.btn-cancel:hover { border-color:var(--border2); color:var(--txt); }
+.btn-create { padding:9px 22px; border-radius:8px; border:none; cursor:pointer;
+              font-size:13px; font-weight:700; font-family:'Inter',sans-serif;
+              background:linear-gradient(135deg, var(--accent2), var(--accent));
+              color:#fff; box-shadow:0 2px 12px rgba(56,189,248,.25); transition:.15s; }
+.btn-create:hover { opacity:.92; }
+.btn-create:disabled { opacity:.5; cursor:not-allowed; }
+
+/* ── New OC button ── */
+.btn-new-oc { display:inline-flex; align-items:center; gap:7px; padding:9px 18px;
+              border-radius:9px; border:none; cursor:pointer; font-size:13px; font-weight:700;
+              font-family:'Inter',sans-serif;
+              background:linear-gradient(135deg, var(--accent2), var(--accent));
+              color:#fff; box-shadow:0 2px 14px rgba(56,189,248,.22); transition:.15s; }
+.btn-new-oc:hover { opacity:.9; transform:translateY(-1px); }
+.btn-new-oc svg { flex-shrink:0; }
+
+/* ── Loading / toast ── */
+@keyframes spin { to { transform:rotate(360deg); } }
+.oc-spinner { display:inline-block; width:14px; height:14px;
+              border:2px solid var(--border2); border-top-color:var(--accent);
+              border-radius:50%; animation:spin .8s linear infinite; }
+.oc-toast { position:fixed; bottom:24px; right:24px; z-index:9999;
+            padding:12px 20px; border-radius:10px; font-size:13px; max-width:360px;
+            color:#fff; box-shadow:0 4px 20px rgba(0,0,0,.35);
+            animation:fadeInUp .3s ease; }
+@keyframes fadeInUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+.oc-toast.success { background:linear-gradient(135deg,#059669,#10b981); }
+.oc-toast.error   { background:linear-gradient(135deg,#dc2626,#ef4444); }
+
+@media(max-width:600px) {
+  .form-grid { grid-template-columns:1fr; }
+  .fg-full { grid-column:span 1; }
+  .oc-table td:nth-child(4), .oc-table th:nth-child(4),
+  .oc-table td:nth-child(5), .oc-table th:nth-child(5) { display:none; }
+}
+{% endblock %}
+
+{% block content %}
+<!-- Topbar -->
+<div class="oc-topbar">
+  <div>
+    <h1>Órdenes de <span>Inspección</span></h1>
+    <p data-i18n="oc_sub">Crea y gestiona las OC asignadas a inspectores</p>
+  </div>
+  <button class="btn-new-oc" onclick="abrirModal()">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+    <span data-i18n="oc_new">Nueva OC</span>
+  </button>
+</div>
+
+<!-- Filters -->
+<div class="oc-filters">
+  <select id="fil-tipo" onchange="filtrarTabla()">
+    <option value="">Todos los tipos</option>
+    <option>FAT</option><option>ITP</option><option>Visual</option>
+    <option>NDT</option><option>Dimensional</option>
+  </select>
+  <select id="fil-estado" onchange="filtrarTabla()">
+    <option value="">Todos los estados</option>
+    <option value="pendiente">Pendiente</option>
+    <option value="en_proceso">En Proceso</option>
+    <option value="completada">Completada</option>
+    <option value="cancelada">Cancelada</option>
+  </select>
+  <input id="fil-buscar" placeholder="🔍  Buscar número / proveedor…" oninput="filtrarTabla()">
+  <span class="oc-count" id="oc-count"></span>
+</div>
+
+<!-- Table -->
+<div class="oc-table-wrap">
+  <div style="overflow-x:auto">
+    <table class="oc-table">
+      <thead>
+        <tr>
+          <th data-i18n="oc_col_num">N° OC</th>
+          <th data-i18n="oc_col_tipo">Tipo</th>
+          <th data-i18n="oc_col_proveedor">Proveedor / Fabricante</th>
+          <th data-i18n="oc_col_proyecto">Proyecto</th>
+          <th data-i18n="oc_col_inspector">Inspector</th>
+          <th data-i18n="oc_col_fecha">Fecha Prog.</th>
+          <th data-i18n="oc_col_prioridad">Prioridad</th>
+          <th data-i18n="oc_col_estado">Estado</th>
+          <th style="text-align:right">Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-oc">
+        <tr><td colspan="9" class="oc-empty">
+          <span class="oc-spinner"></span>
+          <span style="margin-left:10px;vertical-align:middle">Cargando órdenes…</span>
+        </td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Nueva OC -->
+<div class="oc-modal-bg" id="modal-bg" onclick="if(event.target===this)cerrarModal()">
+  <div class="oc-modal">
+    <div class="oc-modal-header">
+      <h2>Nueva Orden de <span>Inspección</span></h2>
+      <button class="oc-modal-close" onclick="cerrarModal()" title="Cerrar">✕</button>
+    </div>
+    <form id="form-oc" onsubmit="crearOC(event)">
+      <div class="form-grid">
+        <div class="fg">
+          <label>Tipo de Inspección *</label>
+          <select id="oc-tipo" required>
+            <option value="">Seleccionar tipo…</option>
+            <option value="FAT">FAT — Factory Acceptance Test</option>
+            <option value="ITP">ITP — Inspection Test Plan</option>
+            <option value="Visual">Visual — Inspección Visual</option>
+            <option value="NDT">NDT — Ensayos No Destructivos</option>
+            <option value="Dimensional">Dimensional — Control Dimensional</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label>Prioridad</label>
+          <select id="oc-prioridad">
+            <option value="normal">Normal</option>
+            <option value="alta">Alta</option>
+            <option value="critica">Crítica</option>
+            <option value="baja">Baja</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label>Proveedor / Fabricante *</label>
+          <input id="oc-proveedor" placeholder="Ej: Aceros del Pacífico S.A." required>
+        </div>
+        <div class="fg">
+          <label>Norma de Referencia</label>
+          <input id="oc-norma" placeholder="Ej: ASME VIII, AWS D1.1" value="General">
+        </div>
+        <div class="fg">
+          <label>Fecha Programada</label>
+          <input id="oc-fecha" type="date">
+        </div>
+        <div class="fg">
+          <label>Inspector Asignado</label>
+          <select id="oc-inspector">
+            <option value="">Sin asignar</option>
+          </select>
+        </div>
+        <div class="fg fg-full">
+          <label>Descripción del Alcance</label>
+          <textarea id="oc-desc" placeholder="Describe el equipo, componente o actividad a inspeccionar…"></textarea>
+        </div>
+      </div>
+      <div class="oc-modal-footer">
+        <button type="button" class="btn-cancel" onclick="cerrarModal()">Cancelar</button>
+        <button type="submit" class="btn-create" id="btn-crear">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-right:5px;vertical-align:middle">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+          Crear Orden
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let _ocData = [];
+let _rolActual = '';
+let _editandoId = null;
+
+// ── Type badge ───────────────────────────────────────────────────────────────
+function tipoBadge(t) {
+  const MAP = {FAT:'bt-fat',ITP:'bt-itp',Visual:'bt-visual',NDT:'bt-ndt',Dimensional:'bt-dim'};
+  return `<span class="badge-type ${MAP[t]||'bt-other'}">${t||'—'}</span>`;
+}
+
+function estadoBadge(e) {
+  const MAP = {
+    pendiente:  {cls:'be-pendiente',  dot:'#f59e0b', label:'Pendiente'},
+    en_proceso: {cls:'be-en_proceso', dot:'#38bdf8', label:'En Proceso'},
+    completada: {cls:'be-completada', dot:'#10b981', label:'Completada'},
+    cancelada:  {cls:'be-cancelada',  dot:'#ef4444', label:'Cancelada'},
+  };
+  const s = MAP[e] || {cls:'be-pendiente',dot:'#94a3b8',label:e||'—'};
+  return `<span class="badge-estado ${s.cls}">
+    <span style="width:5px;height:5px;border-radius:50%;background:${s.dot};display:inline-block;"></span>
+    ${s.label}</span>`;
+}
+
+function prioBadge(p) {
+  const MAP = {normal:'bp-normal',alta:'bp-alta',critica:'bp-critica',baja:'bp-baja'};
+  return `<span class="badge-prio ${MAP[p]||'bp-normal'}">${(p||'normal').toUpperCase()}</span>`;
+}
+
+// ── Load & render ────────────────────────────────────────────────────────────
+async function cargarOC() {
+  try {
+    const res = await fetch('/api/ordenes');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    _ocData = await res.json();
+    filtrarTabla();
+  } catch(e) {
+    document.getElementById('tbody-oc').innerHTML =
+      `<tr><td colspan="9" class="oc-empty" style="color:var(--red);">
+        Error al cargar órdenes: ${e.message}
+        <br><button onclick="cargarOC()" style="margin-top:8px;padding:6px 14px;
+          border-radius:6px;border:1px solid var(--accent);background:transparent;
+          color:var(--accent);cursor:pointer;font-size:12px;">🔄 Reintentar</button>
+      </td></tr>`;
+  }
+}
+
+function filtrarTabla() {
+  const tipo   = document.getElementById('fil-tipo').value;
+  const estado = document.getElementById('fil-estado').value;
+  const buscar = document.getElementById('fil-buscar').value.toLowerCase();
+  const fil = _ocData.filter(o =>
+    (!tipo   || o.tipo === tipo) &&
+    (!estado || o.estado === estado) &&
+    (!buscar || (o.numero||'').toLowerCase().includes(buscar) ||
+                (o.proveedor||'').toLowerCase().includes(buscar))
+  );
+  document.getElementById('oc-count').textContent =
+    fil.length + ' / ' + _ocData.length + ' órdenes';
+  renderTabla(fil);
+}
+
+function renderTabla(rows) {
+  const tb = document.getElementById('tbody-oc');
+  const esAdmin = ['admin','superadmin'].includes(_rolActual);
+  if (!rows.length) {
+    tb.innerHTML = `<tr><td colspan="9" class="oc-empty">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="display:block;margin:0 auto 10px">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+      </svg>
+      No hay órdenes que coincidan. <a href="#" onclick="abrirModal();return false" style="color:var(--accent)">Crear primera OC →</a>
+    </td></tr>`;
+    return;
+  }
+  tb.innerHTML = rows.map(o => {
+    const fecha = o.fecha_programada ? o.fecha_programada.slice(0,10) : '—';
+    const editBtn = esAdmin
+      ? `<button class="act" onclick="abrirModalEditar(${o.id})" title="Editar OC">
+           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+           </svg>
+           Editar
+         </button>` : '';
+    const deleteBtn = esAdmin
+      ? `<button class="act danger" onclick="eliminarOC(${o.id},'${(o.numero||'').replace(/'/g,'')}')" title="Eliminar">
+           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+             <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M9 6V4h6v2"/>
+           </svg>
+         </button>` : '';
+    const checkBtn = o.estado !== 'completada' && o.estado !== 'cancelada'
+      ? `<button class="act primary" onclick="irChecklist(${o.id})">
+           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+           Checklist
+         </button>` : '';
+    const viewBtn = o.informe_id
+      ? `<button class="act" onclick="window.open('/informe/${o.informe_id}','_blank')">
+           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+           Informe
+         </button>` : '';
+    return `
+      <tr>
+        <td class="mono">${o.numero||'—'}</td>
+        <td>${tipoBadge(o.tipo)}</td>
+        <td>
+          <div style="font-size:13px;font-weight:500;color:var(--txt)">${o.proveedor||'—'}</div>
+          ${o.descripcion ? `<div style="font-size:11px;color:var(--txt3);margin-top:2px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${o.descripcion}</div>` : ''}
+        </td>
+        <td style="font-size:12px;color:var(--txt2)">${o.proyecto_nombre||o.proyecto_codigo||'—'}</td>
+        <td style="font-size:12px;color:var(--txt2)">${o.inspector_nombre||
+          '<span style="color:var(--txt3);font-style:italic;font-size:11px">Sin asignar</span>'}</td>
+        <td style="font-size:12px;color:var(--txt3);font-family:\'JetBrains Mono\',monospace">${fecha}</td>
+        <td>${prioBadge(o.prioridad)}</td>
+        <td>
+          ${estadoBadge(o.estado)}
+          ${esAdmin ? `<select onchange="cambiarEstado(${o.id},this.value)" onclick="event.stopPropagation()"
+            style="margin-top:5px;width:100%;background:var(--bg3);border:1px solid var(--border2);
+              color:var(--txt2);padding:3px 6px;border-radius:5px;font-size:10px;font-family:'Inter',sans-serif;outline:none;">
+            <option value="pendiente" ${o.estado==='pendiente'?'selected':''}>Pendiente</option>
+            <option value="en_proceso" ${o.estado==='en_proceso'?'selected':''}>En Proceso</option>
+            <option value="completada" ${o.estado==='completada'?'selected':''}>Completada</option>
+            <option value="cancelada" ${o.estado==='cancelada'?'selected':''}>Cancelada</option>
+          </select>` : ''}
+        </td>
+        <td style="text-align:right">
+          <div class="tbl-actions" style="justify-content:flex-end;flex-wrap:wrap;gap:4px;">
+            ${checkBtn}${viewBtn}${editBtn}${deleteBtn}
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+function irChecklist(id) { window.location.href = `/ordenes/${id}/checklist`; }
+
+async function abrirModalEditar(id) {
+  _editandoId = id;
+  try {
+    const o = await fetch(`/api/ordenes/${id}`).then(r=>r.json());
+    // Set modal title to "Editar OC"
+    document.querySelector('.oc-modal-header h2').innerHTML = 'Editar Orden <span>OC</span>';
+    document.getElementById('btn-crear').innerHTML = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-right:5px;vertical-align:middle">
+        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
+      </svg>Guardar Cambios`;
+    // Fill form fields
+    document.getElementById('oc-tipo').value      = o.tipo||'';
+    document.getElementById('oc-proveedor').value = o.proveedor||'';
+    document.getElementById('oc-norma').value     = o.norma||'General';
+    document.getElementById('oc-fecha').value     = (o.fecha_programada||'').slice(0,10);
+    document.getElementById('oc-desc').value      = o.descripcion||'';
+    document.getElementById('oc-prioridad').value = o.prioridad||'normal';
+    if(o.inspector_id) document.getElementById('oc-inspector').value = String(o.inspector_id);
+    document.getElementById('modal-bg').classList.add('open');
+  } catch(e) { mostrarToast('Error al cargar OC: '+e.message,'error'); }
+}
+
+async function cambiarEstado(id, nuevoEstado) {
+  try {
+    const res = await fetch(`/api/ordenes/${id}`, {
+      method:'PATCH', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({estado: nuevoEstado})
+    });
+    if (!res.ok) throw new Error('HTTP '+res.status);
+    await cargarOC();
+    mostrarToast('✓ Estado actualizado','success');
+  } catch(e) { mostrarToast('Error: '+e.message,'error'); }
+}
+
+async function eliminarOC(id, numero) {
+  if(!confirm(`¿Eliminar la OC ${numero}? Esta acción no se puede deshacer.`)) return;
+  try {
+    const res = await fetch(`/api/ordenes/${id}`,{method:'DELETE'});
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    await cargarOC();
+    mostrarToast('✓ OC eliminada','success');
+  } catch(e) { mostrarToast('Error: '+e.message,'error'); }
+}
+
+// ── Modal ────────────────────────────────────────────────────────────────────
+function abrirModal() {
+  document.getElementById('oc-fecha').value = new Date().toISOString().slice(0,10);
+  document.getElementById('modal-bg').classList.add('open');
+  setTimeout(() => document.getElementById('oc-tipo').focus(), 50);
+}
+function cerrarModal() {
+  document.getElementById('modal-bg').classList.remove('open');
+  document.getElementById('form-oc').reset();
+  _editandoId = null;
+  // Reset modal title
+  document.querySelector('.oc-modal-header h2').innerHTML = 'Nueva Orden de <span>Inspección</span>';
+  document.getElementById('btn-crear').innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-right:5px;vertical-align:middle"><polyline points="20 6 9 17 4 12"/></svg>Crear Orden`;
+}
+
+async function crearOC(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btn-crear');
+  const esEdicion = _editandoId !== null;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="oc-spinner" style="border-top-color:#fff;width:12px;height:12px;margin-right:6px;vertical-align:middle;"></span>${esEdicion?'Guardando…':'Creando…'}`;
+  const payload = {
+    tipo:             document.getElementById('oc-tipo').value,
+    proveedor:        document.getElementById('oc-proveedor').value,
+    descripcion:      document.getElementById('oc-desc').value,
+    norma:            document.getElementById('oc-norma').value,
+    fecha_programada: document.getElementById('oc-fecha').value || null,
+    inspector_id:     document.getElementById('oc-inspector').value || null,
+    prioridad:        document.getElementById('oc-prioridad').value,
+  };
+  try {
+    const url    = esEdicion ? `/api/ordenes/${_editandoId}` : '/api/ordenes';
+    const method = esEdicion ? 'PUT' : 'POST';
+    const res  = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Error');
+    cerrarModal();
+    await cargarOC();
+    mostrarToast(esEdicion ? `✓ OC actualizada` : `✓ OC ${data.numero} creada`, 'success');
+  } catch(err) {
+    mostrarToast('✕ ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = esEdicion
+      ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-right:5px;vertical-align:middle"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Guardar Cambios`
+      : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-right:5px;vertical-align:middle"><polyline points="20 6 9 17 4 12"/></svg>Crear Orden`;
+  }
+}
+
+function mostrarToast(msg, tipo='success') {
+  const t = document.createElement('div');
+  t.className = 'oc-toast ' + tipo;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.style.opacity='0', 3200);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// ── Inspectors select ────────────────────────────────────────────────────────
+async function cargarInspectores() {
+  try {
+    const res = await fetch('/api/usuarios/lista');
+    if (!res.ok) return;
+    const all = await res.json();
+    const users = all.filter(u => ['trabajador','supervisor'].includes(u.rol));
+    const sel = document.getElementById('oc-inspector');
+    users.forEach(u => {
+      const o = document.createElement('option');
+      o.value = u.id; o.textContent = u.nombre + (u.rol==='supervisor'?' (Supervisor)':'');
+      sel.appendChild(o);
+    });
+  } catch(_) {}
+}
+
+// ── ESC key close ─────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') cerrarModal();
+});
+
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    const p = await fetch('/api/perfil').then(r=>r.json());
+    _rolActual = p.rol || '';
+  } catch(_) {}
+  cargarOC();
+  cargarInspectores();
+});
+</script>
+{% endblock %}

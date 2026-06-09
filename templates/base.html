@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Sistema SQA{% endblock %} — AI-Driven</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#0284c7">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SQA AI">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+
+    /* ── Reset & Variables ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:        #080d14;
+      --bg2:       #0d1420;
+      --bg3:       #111823;
+      --border:    #1e293b;
+      --border2:   #334155;
+      --txt:       #e2e8f0;
+      --txt2:      #94a3b8;
+      --txt3:      #64748b;
+      --accent:    #38bdf8;
+      --accent2:   #0284c7;
+      --green:     #10b981;
+      --red:       #ef4444;
+      --yellow:    #f59e0b;
+      --purple:    #8b5cf6;
+      --sidebar-w: 220px;
+      --header-h:  52px; /* Corregido para igualar la barra superior */
+    }
+    html, body { height: 100%; }
+    body { background: var(--bg); color: var(--txt); font-family: 'Inter', sans-serif;
+           display: flex; min-height: 100vh; overflow-x: hidden; }
+
+    /* ══════════════════════════════════════════════
+       SIDEBAR
+    ══════════════════════════════════════════════ */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0; left: 0;
+      height: 100vh;
+      z-index: 300;
+      transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+    .sidebar::-webkit-scrollbar { width: 3px; }
+    .sidebar::-webkit-scrollbar-thumb { background: var(--border); }
+
+    /* Logo */
+    .sidebar-logo {
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      background: linear-gradient(135deg, rgba(2,132,199,0.06) 0%, transparent 100%);
+    }
+    .sidebar-logo .logo-mark {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 6px;
+    }
+    .sidebar-logo .logo-icon {
+      width: 28px; height: 28px; border-radius: 7px;
+      background: linear-gradient(135deg, var(--accent2), var(--purple));
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .sidebar-logo .logo-icon svg { width: 14px; height: 14px; stroke: #fff; fill: none; stroke-width: 2; }
+    .sidebar-logo .brand { font-size: 12px; font-weight: 800; color: #fff; letter-spacing: 0.3px; line-height: 1.2; }
+    .sidebar-logo .brand span { color: var(--accent); }
+    .sidebar-logo .version { font-size: 10px; color: var(--txt3); font-family: 'JetBrains Mono', monospace;
+                              margin-top: 1px; }
+
+    /* Usuario */
+    .sidebar-user {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+    .sidebar-user:hover { background: var(--bg3); }
+    .avatar-sm {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent2), var(--purple));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; color: #fff;
+      flex-shrink: 0; overflow: hidden; border: 2px solid var(--border2);
+    }
+    .avatar-sm img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+    .user-info { flex: 1; min-width: 0; }
+    .user-info .name { font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap;
+                        overflow: hidden; text-overflow: ellipsis; }
+    .user-info .role { font-size: 10px; color: var(--txt3); text-transform: uppercase; letter-spacing: 0.3px; margin-top: 1px; }
+
+    /* Nav sections */
+    .sidebar-nav { flex: 1; padding: 10px 0; }
+    .nav-section-label {
+      font-size: 10px; font-weight: 700; color: var(--txt3); text-transform: uppercase;
+      letter-spacing: 0.8px; padding: 10px 18px 4px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 16px; margin: 1px 8px; border-radius: 7px;
+      font-size: 13px; font-weight: 500;
+      color: var(--txt2); text-decoration: none; cursor: pointer;
+      transition: all 0.15s; position: relative; border-left: 2px solid transparent;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.05); color: #fff; }
+    .nav-item.active { background: rgba(56,189,248,0.1); color: var(--accent);
+                        border-left-color: var(--accent); font-weight: 600;
+                        box-shadow: inset 0 0 0 1px rgba(56,189,248,0.12); }
+    .nav-item .icon { width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .nav-item .icon svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .nav-item .label { flex: 1; }
+    .nav-badge {
+      background: var(--red); color: #fff; font-size: 10px; font-weight: 700;
+      padding: 1px 6px; border-radius: 10px; font-family: 'JetBrains Mono', monospace;
+      min-width: 18px; text-align: center;
+    }
+    .nav-badge.yellow { background: var(--yellow); color: #000; }
+    .nav-badge.green  { background: var(--green); }
+    .nav-divider { height: 1px; background: var(--border); margin: 8px 18px; }
+
+    /* Sidebar footer */
+    .sidebar-footer {
+      padding: 10px 0;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .sidebar-footer .nav-item { color: #f87171; }
+    .sidebar-footer .nav-item:hover { background: rgba(239,68,68,0.08); color: #fca5a5; }
+
+    /* ══════════════════════════════════════════════
+       MAIN CONTENT
+    ══════════════════════════════════════════════ */
+    .main-wrapper {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-width: 0;
+    }
+
+    /* Top bar */
+    .topbar {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      height: var(--header-h);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      flex-shrink: 0;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 16px; }
+    .topbar-title { font-size: 14px; font-weight: 600; color: #fff; }
+    .topbar-subtitle { font-size: 12px; color: var(--txt3); }
+    .topbar-right { display: flex; align-items: center; gap: 16px; }
+
+    /* Banner offline */
+    .offline-banner { position:fixed; bottom:0; left:0; right:0; z-index:9999;
+                      background:var(--bg3); border-top:1px solid var(--yellow);
+                      padding:10px 20px; display:none; align-items:center;
+                      justify-content:space-between; gap:12px; }
+    .offline-banner.show { display:flex; }
+    .offline-banner.syncing { border-color:var(--accent); }
+    .offline-banner.success { border-color:var(--green); }
+    .offline-msg { font-size:12px; color:var(--txt2); display:flex; align-items:center; gap:8px; }
+    .offline-dot { width:8px; height:8px; border-radius:50%; background:var(--yellow); flex-shrink:0; }
+    .offline-banner.syncing .offline-dot { background:var(--accent); animation:pulse 1s infinite; }
+    .offline-banner.success .offline-dot { background:var(--green); }
+    .offline-queue { font-size:11px; font-family:'JetBrains Mono',monospace;
+                     background:rgba(245,158,11,0.1); color:var(--yellow);
+                     padding:2px 8px; border-radius:4px; }
+
+    /* Switch de idioma */
+    .lang-switch { display:flex; align-items:center; gap:0; border:1px solid var(--border2);
+                   border-radius:6px; overflow:hidden; }
+    .lang-btn { padding:5px 10px; font-size:11px; font-weight:700; cursor:pointer;
+                background:transparent; border:none; color:var(--txt3);
+                font-family:'Inter',sans-serif; transition:all 0.15s; letter-spacing:0.3px; }
+    .lang-btn.active { background:var(--accent2); color:#fff; }
+    .lang-btn:hover:not(.active) { background:var(--bg3); color:#fff; }
+
+    /* Live indicator */
+    .live-dot { width: 7px; height: 7px; background: var(--green); border-radius: 50%;
+                animation: pulse 2s infinite; display: inline-block; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .live-label { font-size: 11px; color: var(--txt3); display: flex; align-items: center; gap: 5px; }
+
+    /* Notificaciones campana */
+    .notif-btn {
+      position: relative; width: 34px; height: 34px; border-radius: 8px;
+      background: var(--bg3); border: 1px solid var(--border2);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.15s; color: var(--txt2);
+    }
+    .notif-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .notif-btn:hover { background: var(--border); color: #fff; }
+    .notif-count {
+      position: absolute; top: -4px; right: -4px;
+      background: var(--red); color: #fff; font-size: 9px; font-weight: 700;
+      width: 16px; height: 16px; border-radius: 50%; display: flex;
+      align-items: center; justify-content: center; border: 2px solid var(--bg2);
+    }
+    .notif-count.hidden { display: none; }
+
+    /* Dropdown notificaciones */
+    .notif-dropdown {
+      position: absolute; top: 48px; right: 0; width: 320px;
+      background: var(--bg3); border: 1px solid var(--border2);
+      border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+      z-index: 400; display: none;
+    }
+    .notif-dropdown.open { display: block; }
+    .notif-dropdown-header {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      font-size: 12px; font-weight: 700; color: var(--txt2); text-transform: uppercase;
+      letter-spacing: 0.5px; display: flex; justify-content: space-between;
+    }
+    .notif-item {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      transition: background 0.12s; cursor: pointer;
+    }
+    .notif-item:hover { background: rgba(255,255,255,0.02); }
+    .notif-item:last-child { border-bottom: none; }
+    .notif-item .ntitle { font-size: 12px; font-weight: 600; color: #fff; margin-bottom: 3px; }
+    .notif-item .ntime  { font-size: 11px; color: var(--txt3); }
+    .notif-empty { padding: 24px; text-align: center; color: var(--txt3); font-size: 13px; }
+
+    /* Page content */
+    .page-content {
+      flex: 1;
+      padding: 24px 28px;
+      max-width: 1600px;
+      width: 100%;
+    }
+
+    /* ══════════════════════════════════════════════
+       COMPONENTES REUTILIZABLES
+    ══════════════════════════════════════════════ */
+    .card { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; }
+    .card-header { padding: 14px 20px; border-bottom: 1px solid var(--border);
+                   display: flex; justify-content: space-between; align-items: center; }
+    .card-title { font-size: 11px; font-weight: 700; text-transform: uppercase;
+                  letter-spacing: 0.5px; color: var(--txt3); }
+    .card-body { padding: 20px; }
+
+    .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 24px; gap: 0; }
+    .tab-btn { padding: 12px 20px; font-size: 13px; font-weight: 600; color: var(--txt3);
+               cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s;
+               background: none; border-top: none; border-left: none; border-right: none; }
+    .tab-btn:hover { color: var(--txt2); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .chip { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 12px; white-space: nowrap; }
+    .chip-green  { background: rgba(16,185,129,0.12); color: #34d399; border: 1px solid rgba(16,185,129,0.2); }
+    .chip-red    { background: rgba(239,68,68,0.12);  color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
+    .chip-yellow { background: rgba(245,158,11,0.12); color: #fbbf24; border: 1px solid rgba(245,158,11,0.2); }
+    .chip-blue   { background: rgba(56,189,248,0.10); color: #38bdf8; border: 1px solid rgba(56,189,248,0.2); }
+    .chip-purple { background: rgba(139,92,246,0.12); color: #a78bfa; border: 1px solid rgba(139,92,246,0.2); }
+
+    .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .tbl thead th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 700;
+                    color: var(--txt3); text-transform: uppercase; letter-spacing: 0.4px;
+                    border-bottom: 1px solid var(--border); white-space: nowrap; }
+    .tbl tbody tr { border-bottom: 1px solid rgba(30,41,59,0.5); transition: background 0.1s; }
+    .tbl tbody tr:hover { background: rgba(255,255,255,0.02); }
+    .tbl td { padding: 12px 14px; vertical-align: middle; }
+    .tbl td.mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--accent); font-weight: 600; }
+    .tbl td.muted { color: var(--txt3); font-size: 12px; }
+
+    .btn { display: inline-flex; align-items: center; gap: 6px; border: none; padding: 9px 18px;
+           border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;
+           text-transform: uppercase; letter-spacing: 0.4px; transition: all 0.2s;
+           text-decoration: none; font-family: 'Inter', sans-serif; }
+    .btn-primary { background: var(--accent2); color: #fff; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-success { background: rgba(16,185,129,0.12); color: #34d399; border: 1px solid rgba(16,185,129,0.2); }
+    .btn-success:hover { background: rgba(16,185,129,0.2); }
+    .btn-danger  { background: rgba(239,68,68,0.10); color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
+    .btn-danger:hover  { background: rgba(239,68,68,0.2); }
+    .btn-ghost   { background: rgba(255,255,255,0.04); color: var(--txt2); border: 1px solid var(--border2); }
+    .btn-ghost:hover   { background: rgba(255,255,255,0.08); color: #fff; }
+    .btn-sm { padding: 5px 12px; font-size: 11px; }
+
+    .input { background: var(--bg2); border: 1px solid var(--border2); padding: 10px 14px;
+             color: #fff; border-radius: 6px; font-size: 13px; outline: none;
+             transition: border 0.2s; width: 100%; font-family: 'Inter', sans-serif; }
+    .input:focus { border-color: var(--accent); }
+    .input::placeholder { color: var(--txt3); }
+    .label { font-size: 11px; font-weight: 700; color: var(--txt3); text-transform: uppercase;
+             letter-spacing: 0.5px; display: block; margin-bottom: 6px; }
+
+    #global-toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .toast-item {
+      background: var(--bg3); border: 1px solid var(--border2); color: var(--txt);
+      padding: 12px 18px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      opacity: 0; transform: translateY(8px); transition: all 0.25s;
+      pointer-events: none; max-width: 320px;
+    }
+    .toast-item.show { opacity: 1; transform: translateY(0); }
+    .toast-item.ok   { border-color: var(--green); color: #34d399; }
+    .toast-item.err  { border-color: var(--red);   color: #f87171; }
+    .toast-item.info { border-color: var(--accent); color: var(--accent); }
+
+    .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 299; }
+    .hamburger { display: none; background: none; border: none; cursor: pointer; color: var(--txt2); padding: 6px; border-radius: 6px; transition: all 0.15s; line-height: 1; }
+    .hamburger:hover { background: var(--bg3); color: #fff; }
+    .hamburger svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; display: block; }
+
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+    /* Responsive table scroll */
+    .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    img { max-width: 100%; height: auto; }
+
+    /* Better focus styles for accessibility */
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-overlay { display: block; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+      .sidebar-overlay.open { opacity: 1; pointer-events: all; }
+      .main-wrapper { margin-left: 0; }
+      .hamburger { display: block; }
+      .page-content { padding: 14px 12px; }
+      .topbar { padding: 0 14px; }
+      .tbl { font-size: 12px; }
+      .tbl thead th, .tbl td { padding: 8px 10px; }
+      .btn { padding: 7px 12px; font-size: 11px; }
+    }
+    @media (max-width: 600px) {
+      :root { --header-h: 48px; }
+      .page-content { padding: 10px 8px; }
+      .topbar-subtitle { display: none; }
+      .lang-switch { display: none; }
+      .live-label { display: none; }
+      .card-body { padding: 12px; }
+      .tbl thead th:nth-child(n+4), .tbl td:nth-child(n+4) { display: none; }
+    }
+    {% block extra_styles %}{% endblock %}
+  </style>
+</head>
+<body>
+
+<div class="offline-banner" id="offline-banner">
+  <div class="offline-msg">
+    <span class="offline-dot"></span>
+    <span id="offline-msg-text">Sin conexión — los informes se guardarán localmente.</span>
+  </div>
+  <span class="offline-queue" id="offline-queue" style="display:none;">0 pendientes</span>
+</div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><path d="M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z"/></svg>
+      </div>
+      <div class="brand">SQA <span>AI-DRIVEN</span></div>
+    </div>
+    <div class="version">v3.0 · Mining Inspection</div>
+  </div>
+
+  <div class="sidebar-user" onclick="window.location='/perfil'" title="Ver mi perfil">
+    <div class="avatar-sm" id="sb-avatar">
+      <span id="sb-iniciales">?</span>
+    </div>
+    <div class="user-info">
+      <div class="name" id="sb-nombre">Cargando...</div>
+      <div class="role" id="sb-rol">—</div>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav" id="sidebar-nav"></nav>
+
+  <div class="sidebar-footer">
+    <a class="nav-item" href="/logout">
+      <span class="icon"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
+      <span class="label" data-i18n="logout">Cerrar Sesión</span>
+    </a>
+  </div>
+</aside>
+
+<div class="sidebar-overlay" id="sidebar-overlay" onclick="cerrarSidebar()"></div>
+
+<div class="main-wrapper">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="hamburger" onclick="abrirSidebar()" aria-label="Menú">
+        <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div>
+        <div class="topbar-title">{% block page_title %}Sistema SQA{% endblock %}</div>
+        <div class="topbar-subtitle">{% block page_subtitle %}{% endblock %}</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="lang-switch" id="lang-switch">
+        <button class="lang-btn active" id="btn-es" onclick="setLang('es')">ES</button>
+        <button class="lang-btn" id="btn-en" onclick="setLang('en')">EN</button>
+      </div>
+      <div class="live-label">
+        <span class="live-dot"></span>
+        <span data-i18n="live">En vivo</span>
+      </div>
+
+      <div style="position:relative;" id="notif-wrapper">
+        <div class="notif-btn" id="notif-btn" onclick="toggleNotif()" aria-label="Notificaciones">
+          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="notif-count hidden" id="notif-count">0</span>
+        </div>
+        <div class="notif-dropdown" id="notif-dropdown">
+          <div class="notif-dropdown-header">
+            <span data-i18n="alerts_title">Alertas recientes</span>
+            <a href="/" style="color:var(--accent);font-size:11px;text-decoration:none;" data-i18n="see_all">Ver todas →</a>
+          </div>
+          <div id="notif-list">
+            <div class="notif-empty" data-i18n="no_alerts">Sin alertas nuevas</div>
+          </div>
+        </div>
+      </div>
+      {% block topbar_actions %}{% endblock %}
+    </div>
+  </header>
+
+  <main class="page-content">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+<div id="global-toast"></div>
+
+{% block scripts %}{% endblock %}
+
+<script>
+  let _sesion = {};
+  let _pendientesOffline = 0;
+
+  // Esquema de Navegación Limpio y Centralizado
+  const _I = {
+    dashboard:   `<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>`,
+    alertas:     `<svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`,
+    informes:    `<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`,
+    proveedores: `<svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/></svg>`,
+    agente:      `<svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7H3a7 7 0 0 1 7-7h1V5.73A2 2 0 0 1 10 4a2 2 0 0 1 2-2z"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/><circle cx="9" cy="17" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="17" r="1" fill="currentColor" stroke="none"/></svg>`,
+    equipo:      `<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+    proyectos:   `<svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
+    auditoria:   `<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+    reporte:     `<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+    perfil:      `<svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+    subir:       `<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`,
+    misreportes: `<svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
+    fotoia:      `<svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
+    ordenes:     `<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="12" y2="17"/></svg>`
+  };
+  const NAV_ITEMS = {
+    dashboard:   { icon: _I.dashboard,   label: 'Dashboard', href: '/', id: 'nav-dashboard' },
+    alertas:     { icon: _I.alertas,     label: 'Alertas', href: '/#alertas', id: 'nav-alertas', badge: true },
+    informes:    { icon: _I.informes,    label: 'Informes', href: '/#informes', id: 'nav-informes' },
+    proveedores: { icon: _I.proveedores, label: 'Proveedores', href: '/#proveedores', id: 'nav-proveedores' },
+    agente:      { icon: _I.agente,      label: 'Agente SQA', href: '/agente', id: 'nav-agente' },
+    equipo:      { icon: _I.equipo,      label: 'Equipo', href: '/admin/usuarios', id: 'nav-equipo' },
+    proyectos:   { icon: _I.proyectos,   label: 'Proyectos', href: '/admin/usuarios#proyectos', id: 'nav-proyectos' },
+    auditoria:   { icon: _I.auditoria,   label: 'Auditoría', href: '/auditoria', id: 'nav-auditoria' },
+    reporte:     { icon: _I.reporte,     label: 'Descargar Reporte', href: '/api/reporte/descargar', id: 'nav-reporte', external: true },
+    perfil:      { icon: _I.perfil,      label: 'Mi Perfil', href: '/perfil', id: 'nav-perfil' },
+    subir:       { icon: _I.subir,       label: 'Subir Informe', href: '/', id: 'nav-subir' },
+    misreportes: { icon: _I.misreportes, label: 'Mis Reportes', href: '/mis-reportes', id: 'nav-misrep' },
+    fotoia:      { icon: _I.fotoia,      label: 'Análisis Visual IA', href: '/foto-analisis', id: 'nav-fotoia' },
+    ordenes:     { icon: _I.ordenes,    label: 'Órdenes OC',         href: '/ordenes',        id: 'nav-ordenes' }
+  };
+
+  const NAV_CONFIG = {
+    superadmin: [
+      { section: 'Principal' }, NAV_ITEMS.dashboard, NAV_ITEMS.agente, NAV_ITEMS.fotoia,
+      { divider: true }, { section: 'Inspecciones' }, NAV_ITEMS.ordenes,
+      { divider: true }, { section: 'Administración' }, NAV_ITEMS.equipo, NAV_ITEMS.proyectos, NAV_ITEMS.auditoria,
+      { divider: true }, { section: 'Reportes' }, NAV_ITEMS.reporte,
+      { divider: true }, { section: 'Sistema' }, NAV_ITEMS.perfil
+    ],
+    admin: [
+      { section: 'Principal' }, NAV_ITEMS.dashboard, NAV_ITEMS.agente, NAV_ITEMS.fotoia,
+      { divider: true }, { section: 'Inspecciones' }, NAV_ITEMS.ordenes,
+      { divider: true }, { section: 'Administración' }, NAV_ITEMS.equipo, NAV_ITEMS.proyectos,
+      { divider: true }, { section: 'Reportes' }, NAV_ITEMS.reporte,
+      { divider: true }, NAV_ITEMS.perfil
+    ],
+    supervisor: [
+      { section: 'Principal' }, NAV_ITEMS.dashboard, NAV_ITEMS.agente, NAV_ITEMS.fotoia,
+      { divider: true }, { section: 'Inspecciones' }, NAV_ITEMS.ordenes,
+      { divider: true }, NAV_ITEMS.perfil
+    ],
+    trabajador: [
+      { section: 'Mi trabajo' }, NAV_ITEMS.subir, NAV_ITEMS.misreportes, NAV_ITEMS.agente, NAV_ITEMS.fotoia,
+      { divider: true }, NAV_ITEMS.perfil
+    ]
+  };
+
+  const TRANSLATIONS = {
+    es: {
+      logout:"Cerrar Sesion",live:"En vivo",alerts_title:"Alertas recientes",
+      see_all:"Ver todas",no_alerts:"Sin alertas nuevas",
+      Principal:"Principal",Main:"Principal",Administracion:"Administracion",Management:"Administracion",
+      Reportes:"Reportes",Reports:"Reportes",Sistema:"Sistema",System:"Sistema",
+      "Mi trabajo":"Mi trabajo",Dashboard:"Dashboard",Alertas:"Alertas",Informes:"Informes",
+      Proveedores:"Proveedores","Agente SQA":"Agente SQA","SQA Agent":"Agente SQA",
+      Equipo:"Equipo",Team:"Equipo",Proyectos:"Proyectos",Projects:"Proyectos",
+      Auditoria:"Auditoria","Audit Log":"Auditoria",
+      "Descargar Reporte":"Descargar Reporte","Mi Perfil":"Mi Perfil",
+      "Subir Informe":"Subir Informe","Mis Reportes":"Mis Reportes",
+      kpi_total:"Total Informes",kpi_approved:"Aprobados",kpi_rejected:"Rechazados",
+      kpi_pending:"En espera",kpi_alerts:"Alertas abiertas",kpi_suppliers:"Proveedores activos",
+      kpi_ncr:"NCR Activas",kpi_score:"Score General",
+      tab_reports:"Informes",tab_alerts:"Alertas",tab_suppliers:"Proveedores",tab_agents:"Agentes IA",
+      col_id:"ID",col_oc:"OC / Documento",col_supplier:"Proveedor",col_inspector:"Inspector",
+      col_project:"Proyecto",col_uploaded_by:"Subido por",col_state:"Estado",
+      col_alerts:"Alertas",col_confidence:"Confianza IA",col_date:"Fecha",col_actions:"Acciones",
+      all_reports_title:"Todos los informes de inspeccion procesados",no_reports:"Sin informes procesados.",
+      btn_upload:"Subir PDF",btn_chat_ia:"Chatea con nuestra IA",btn_risk:"Risk Score",btn_report:"Reporte Ejecutivo",
+      alerts_section_title:"Alertas Activas del Sistema",
+      col_alert_type:"Tipo de Alerta",col_alert_oc:"OC / Documento",col_alert_supplier:"Proveedor",
+      col_alert_date:"Fecha",col_alert_action:"Accion",btn_close_alert:"Cerrar",
+      no_alerts_open:"Sin alertas abiertas.",
+      suppliers_title:"Analisis de Proveedores",
+      col_sup_name:"Proveedor",col_sup_inspections:"Inspecciones",col_sup_approved:"Aprobados",
+      col_sup_rejected:"Rechazados",col_sup_score:"Score",col_sup_ncr:"NCR",
+      admin_title:"Panel de Administracion",admin_sub:"Control de personal, permisos y proyectos",
+      tab_personnel:"Personal y Permisos",tab_projects:"Gestion de Proyectos",
+      form_new_personnel:"Ingreso de Personal",form_new_personnel_sub:"Registrar nuevo miembro del equipo",
+      label_full_name:"Nombre Completo",label_corporate_email:"Correo Corporativo",
+      label_initial_password:"Contrasena Inicial",label_role:"Rol en el Sistema",
+      label_assign_project:"Asignar a Proyecto",btn_register_staff:"Registrar Colaborador",
+      personnel_table_title:"Registro de Personal y Permisos",
+      col_staff:"Colaborador",col_assigned_project:"Proyecto Asignado",col_access_level:"Nivel de Acceso",
+      no_staff:"Sin colaboradores registrados",
+      form_new_project:"Nuevo Proyecto",form_new_project_sub:"Crear contrato de inspeccion",
+      label_contract_name:"Nombre del Contrato / Proyecto",label_project_leader:"Lider Responsable",
+      btn_create_project:"Crear Proyecto",projects_table_title:"Proyectos Activos",
+      col_code:"Codigo",col_project_name:"Nombre del Proyecto",col_contract:"Contrato",col_leader:"Lider",col_team:"Equipo",
+      btn_manage:"Administrar",btn_delete:"Eliminar",no_projects:"Sin proyectos registrados",no_leader:"Sin asignar",
+      modal_team_label:"Equipo del Proyecto",modal_no_members:"Sin colaboradores asignados",
+      modal_contract_label:"Nombre del Contrato",modal_leader_label:"Lider Responsable",
+      btn_save:"Guardar",btn_remove:"Remover",danger_zone:"Zona de Riesgo",
+      danger_zone_desc:"Eliminar el proyecto desvincula permanentemente a todos los miembros.",
+      btn_delete_project:"Eliminar Proyecto",
+      audit_title:"Registro de Auditoria",audit_sub:"Trazabilidad completa del sistema",
+      audit_table_title:"Eventos del Sistema",
+      col_action:"Accion",col_user:"Usuario",col_entity:"Entidad",col_detail:"Detalle",col_ip:"IP",
+      filter_all_actions:"Todas las acciones",filter_login:"Inicio de sesion",
+      filter_register:"Registro de usuario",filter_report:"Informes procesados",
+      filter_alert:"Alertas cerradas",filter_role:"Cambios de rol",filter_project:"Proyectos creados",
+      no_audit_events:"Sin eventos registrados.",
+      upload_title:"Ingreso de Informe de Inspeccion",field_oc:"Codigo de Documento (OC / NCR / FAT / ITP)",
+      field_supplier:"Nombre del Proveedor",field_project:"ID de Proyecto",
+      field_deviation:"Desviacion Detectada (%) - Opcional",btn_submit:"Analizar y Enviar",
+      my_reports:"Mis ultimos reportes",see_all_reports:"Ver todos",
+      profile_title:"Mi Perfil",profile_name:"Nombre",profile_email:"Correo",
+      profile_role:"Rol",profile_save:"Guardar cambios",
+      state_approved:"Aprobado",state_rejected:"Rechazado",state_pending:"En espera",state_review:"Revision manual",
+      role_superadmin:"Superadmin",role_admin:"Administrador",role_supervisor:"Supervisor",role_trabajador:"Inspector",
+      loading:"Cargando...",no_data:"Sin datos",error:"Error",save:"Guardar",cancel:"Cancelar",close:"Cerrar",
+      search:"Buscar...",filter:"Filtrar",all:"Todos",without_assignment:"Sin asignacion",without_assign:"Sin asignar",
+      download:"Descargar",view:"Ver",edit:"Editar",protected:"Protegido",you:"Tu",
+      created_success:"Creado exitosamente.",saved_success:"Guardado correctamente.",
+      error_fill_fields:"Completa todos los campos requeridos.",error_email_exists:"El correo ya esta registrado.",
+      inspections:"inspecciones",approved_lc:"aprobados",rejected_lc:"rechazados",btn_download_ncr:"Descargar NCR",pdf_lang_note:"PDF en español",chart_trend:"Tendencia 30 días",chart_status:"Distribución de Estados",chart_defects:"Top Defectos Detectados",col_defect_desc:"Descripción del Defecto",photo_analysis_title:"Análisis Visual IA",photo_analysis_sub:"Sube una foto de terreno y Gemini detecta defectos instantáneamente",btn_analyze_photo:"Analizar con IA",photo_result_title:"Resultado del Análisis",demo_load:"Cargar Demo",demo_loaded:"Demo cargada",ncr_open:"Abierta",ncr_ack:"Reconocida",ncr_in_progress:"En Proceso",ncr_closed:"Cerrada",ncr_status:"Estado NCR",
+      oc_title:"Órdenes de Inspección",oc_sub:"Crea y gestiona las OC asignadas a inspectores",oc_new:"Nueva OC",
+      oc_col_num:"N° OC",oc_col_tipo:"Tipo",oc_col_proveedor:"Proveedor",oc_col_proyecto:"Proyecto",
+      oc_col_inspector:"Inspector",oc_col_fecha:"Fecha Prog.",oc_col_prioridad:"Prioridad",oc_col_estado:"Estado",
+      oc_modal_title:"Nueva Orden de Inspección",oc_tipo_label:"Tipo de Inspección",oc_prioridad_label:"Prioridad",
+      oc_proveedor_label:"Proveedor / Fabricante",oc_norma_label:"Norma de Referencia",
+      oc_fecha_label:"Fecha Programada",oc_inspector_label:"Inspector Asignado",oc_desc_label:"Descripción del Alcance",
+      oc_btn_crear:"Crear Orden"
+    },
+    en: {
+      logout:"Log Out",live:"Live",alerts_title:"Recent Alerts",
+      see_all:"See all",no_alerts:"No new alerts",
+      Principal:"Main",Main:"Main",Administracion:"Management",Management:"Management",
+      Reportes:"Reports",Reports:"Reports",Sistema:"System",System:"System",
+      "Mi trabajo":"My Work",Dashboard:"Dashboard",Alertas:"Alerts",Informes:"Reports",
+      Proveedores:"Suppliers","Agente SQA":"SQA Agent","SQA Agent":"SQA Agent",
+      Equipo:"Team",Team:"Team",Proyectos:"Projects",Projects:"Projects",
+      Auditoria:"Audit Log","Audit Log":"Audit Log",
+      "Descargar Reporte":"Download Report","Mi Perfil":"My Profile",
+      "Subir Informe":"Upload Report","Mis Reportes":"My Reports",
+      kpi_total:"Total Reports",kpi_approved:"Approved",kpi_rejected:"Rejected",
+      kpi_pending:"Pending",kpi_alerts:"Open Alerts",kpi_suppliers:"Active Suppliers",
+      kpi_ncr:"Active NCRs",kpi_score:"Overall Score",
+      tab_reports:"Reports",tab_alerts:"Alerts",tab_suppliers:"Suppliers",tab_agents:"AI Agents",
+      col_id:"ID",col_oc:"PO / Document",col_supplier:"Supplier",col_inspector:"Inspector",
+      col_project:"Project",col_uploaded_by:"Uploaded by",col_state:"Status",
+      col_alerts:"Alerts",col_confidence:"AI Confidence",col_date:"Date",col_actions:"Actions",
+      all_reports_title:"All processed inspection reports",no_reports:"No processed reports yet.",
+      btn_upload:"Upload PDF",btn_chat_ia:"Chat with our AI",btn_risk:"Risk Score",btn_report:"Executive Report",
+      alerts_section_title:"Active System Alerts",
+      col_alert_type:"Alert Type",col_alert_oc:"PO / Document",col_alert_supplier:"Supplier",
+      col_alert_date:"Date",col_alert_action:"Action",btn_close_alert:"Close",
+      no_alerts_open:"No open alerts. Everything is in order.",
+      suppliers_title:"Supplier Analysis",
+      col_sup_name:"Supplier",col_sup_inspections:"Inspections",col_sup_approved:"Approved",
+      col_sup_rejected:"Rejected",col_sup_score:"Score",col_sup_ncr:"NCR",
+      admin_title:"Administration Panel",admin_sub:"Personnel, permissions and project control",
+      tab_personnel:"Personnel & Permissions",tab_projects:"Project Management",
+      form_new_personnel:"Staff Onboarding",form_new_personnel_sub:"Register a new team member",
+      label_full_name:"Full Name",label_corporate_email:"Corporate Email",
+      label_initial_password:"Initial Password",label_role:"System Role",
+      label_assign_project:"Assign to Project",btn_register_staff:"Register Staff",
+      personnel_table_title:"Personnel & Permissions Registry",
+      col_staff:"Staff Member",col_assigned_project:"Assigned Project",col_access_level:"Access Level",
+      no_staff:"No registered staff members",
+      form_new_project:"New Project",form_new_project_sub:"Create inspection contract",
+      label_contract_name:"Contract / Project Name",label_project_leader:"Project Leader",
+      btn_create_project:"Create Project",projects_table_title:"Active Projects",
+      col_code:"Code",col_project_name:"Project Name",col_contract:"Contract",col_leader:"Leader",col_team:"Team",
+      btn_manage:"Manage",btn_delete:"Delete",no_projects:"No registered projects",no_leader:"Unassigned",
+      modal_team_label:"Project Team",modal_no_members:"No staff assigned to this project",
+      modal_contract_label:"Contract Name",modal_leader_label:"Project Leader",
+      btn_save:"Save",btn_remove:"Remove",danger_zone:"Danger Zone",
+      danger_zone_desc:"Deleting the project permanently unlinks all members and archives associated reports.",
+      btn_delete_project:"Delete Project",
+      audit_title:"Audit Log",audit_sub:"Complete system traceability",
+      audit_table_title:"System Events",
+      col_action:"Action",col_user:"User",col_entity:"Entity",col_detail:"Detail",col_ip:"IP",
+      filter_all_actions:"All actions",filter_login:"Login",
+      filter_register:"User registration",filter_report:"Processed reports",
+      filter_alert:"Closed alerts",filter_role:"Role changes",filter_project:"Projects created",
+      no_audit_events:"No events recorded yet.",
+      upload_title:"Submit Inspection Report",field_oc:"Document Code (PO / NCR / FAT / ITP)",
+      field_supplier:"Supplier Name",field_project:"Project ID",
+      field_deviation:"Detected Deviation (%) - Optional",btn_submit:"Analyze & Submit",
+      my_reports:"My latest reports",see_all_reports:"See all",
+      profile_title:"My Profile",profile_name:"Name",profile_email:"Email",
+      profile_role:"Role",profile_save:"Save changes",
+      state_approved:"Approved",state_rejected:"Rejected",state_pending:"Pending",state_review:"Manual Review",
+      role_superadmin:"Superadmin",role_admin:"Administrator",role_supervisor:"Supervisor",role_trabajador:"Inspector",
+      loading:"Loading...",no_data:"No data",error:"Error",save:"Save",cancel:"Cancel",close:"Close",
+      search:"Search...",filter:"Filter",all:"All",without_assignment:"No assignment",without_assign:"Unassigned",
+      download:"Download",view:"View",edit:"Edit",protected:"Protected",you:"You",
+      created_success:"Created successfully.",saved_success:"Saved successfully.",
+      error_fill_fields:"Please fill in all required fields.",error_email_exists:"This email is already registered.",
+      inspections:"inspections",approved_lc:"approved",rejected_lc:"rejected",btn_download_ncr:"Download NCR",pdf_lang_note:"PDF in English",chart_trend:"30-Day Trend",chart_status:"Status Distribution",chart_defects:"Top Detected Defects",col_defect_desc:"Defect Description",photo_analysis_title:"AI Visual Analysis",photo_analysis_sub:"Upload a field photo and Gemini instantly detects defects",btn_analyze_photo:"Analyze with AI",photo_result_title:"Analysis Result",demo_load:"Load Demo",demo_loaded:"Demo loaded",ncr_open:"Open",ncr_ack:"Acknowledged",ncr_in_progress:"In Progress",ncr_closed:"Closed",ncr_status:"NCR Status",
+      oc_title:"Inspection Orders",oc_sub:"Create and manage OC assigned to inspectors",oc_new:"New OC",
+      oc_col_num:"OC No.",oc_col_tipo:"Type",oc_col_proveedor:"Supplier",oc_col_proyecto:"Project",
+      oc_col_inspector:"Inspector",oc_col_fecha:"Sched. Date",oc_col_prioridad:"Priority",oc_col_estado:"Status",
+      oc_modal_title:"New Inspection Order",oc_tipo_label:"Inspection Type",oc_prioridad_label:"Priority",
+      oc_proveedor_label:"Supplier / Manufacturer",oc_norma_label:"Reference Standard",
+      oc_fecha_label:"Scheduled Date",oc_inspector_label:"Assigned Inspector",oc_desc_label:"Scope Description",
+      oc_btn_crear:"Create Order"
+    }
+  };
+
+  window._t = function(key) {
+    var lang = localStorage.getItem('sqa_lang') || 'es';
+    return (TRANSLATIONS[lang] && TRANSLATIONS[lang][key]) ? TRANSLATIONS[lang][key] : (TRANSLATIONS.es[key] || key);
+  };
+
+  function setLang(lang, save) {
+    if(save !== false) localStorage.setItem('sqa_lang', lang);
+    document.querySelectorAll('.lang-btn').forEach(function(b){b.classList.remove('active');});
+    var btn = document.getElementById('btn-'+lang);
+    if(btn) btn.classList.add('active');
+    document.documentElement.lang = lang;
+    applyTranslations();
+    if(typeof renderUsuarios==='function') renderUsuarios();
+    if(typeof renderProyectos==='function') renderProyectos();
+    if(typeof renderTabla==='function' && typeof _todos!=='undefined') renderTabla(_todos);
+    if(typeof cargarAlertas==='function') cargarAlertas();
+    if(typeof cargarProveedores==='function') cargarProveedores();
+  }
+
+  function applyTranslations() {
+    var lang = localStorage.getItem('sqa_lang') || 'es';
+    document.querySelectorAll('[data-i18n]').forEach(function(el) {
+      var key = el.getAttribute('data-i18n');
+      var val = TRANSLATIONS[lang] && TRANSLATIONS[lang][key];
+      if(val) {
+        if(el.children.length > 0) {
+          Array.from(el.childNodes).forEach(function(n){ if(n.nodeType===3 && n.textContent.trim()) n.textContent = ' '+val; });
+        } else { el.textContent = val; }
+      }
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach(function(el) {
+      var key = el.getAttribute('data-i18n-ph');
+      var val = TRANSLATIONS[lang] && TRANSLATIONS[lang][key];
+      if(val) el.placeholder = val;
+    });
+  }
+  // Integración PWA
+  async function registrarSW() {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      const reg = await navigator.serviceWorker.register('/static/sw.js', { scope: '/' });
+      
+      navigator.serviceWorker.addEventListener('message', e => {
+        const { tipo, mensaje } = e.data || {};
+        if (tipo === 'UPLOAD_ENCOLADO') {
+          _pendientesOffline++;
+          mostrarBanner('offline', mensaje);
+          actualizarContadorPendientes();
+          toast(mensaje, 'info');
+        } else if (tipo === 'SYNC_EXITOSO') {
+          _pendientesOffline = Math.max(0, _pendientesOffline - 1);
+          if (_pendientesOffline === 0) {
+            mostrarBanner('success', '✅ Sincronización exitosa.');
+            setTimeout(ocultarBanner, 4000);
+          } else {
+            actualizarContadorPendientes();
+          }
+          toast(mensaje, 'ok');
+        }
+      });
+
+      window.addEventListener('online', () => {
+        mostrarBanner('syncing', 'Conexión restaurada — Sincronizando...');
+        reg.sync?.register('sqa-sync-pdfs').catch(() => {});
+        setTimeout(ocultarBanner, 5000);
+      });
+      window.addEventListener('offline', () => mostrarBanner('offline', 'Modo offline activo. Los datos se guardarán localmente.'));
+      if (!navigator.onLine) mostrarBanner('offline', 'Modo offline activo.');
+    } catch(e) {}
+  }
+
+  function mostrarBanner(tipo, mensaje) {
+    const banner = document.getElementById('offline-banner');
+    const msg = document.getElementById('offline-msg-text');
+    if(banner && msg) { banner.className = `offline-banner show ${tipo}`; msg.textContent = mensaje; }
+  }
+  function ocultarBanner() { document.getElementById('offline-banner')?.classList.remove('show'); }
+  function actualizarContadorPendientes() {
+    const el = document.getElementById('offline-queue');
+    if(!el) return;
+    if (_pendientesOffline > 0) {
+      el.style.display = 'inline';
+      el.textContent = `${_pendientesOffline} pendiente${_pendientesOffline > 1 ? 's' : ''}`;
+    } else {
+      el.style.display = 'none';
+    }
+  }
+
+  // ── Inicializar sidebar: cargar perfil y construir nav ───────────────────
+  async function inicializarBase() {
+    try {
+      const [perfil, rolData] = await Promise.all([
+        fetch('/api/perfil').then(r => r.ok ? r.json() : {}),
+        fetch('/api/perfil/rol').then(r => r.ok ? r.json() : {})
+      ]);
+      const nombre = perfil.nombre || rolData.nombre || '—';
+      const rol    = perfil.rol    || rolData.rol    || '';
+      const iniciales = nombre.split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '?';
+
+      const elNombre = document.getElementById('sb-nombre');
+      const elRol    = document.getElementById('sb-rol');
+      const elInic   = document.getElementById('sb-iniciales');
+      if (elNombre) elNombre.textContent = nombre;
+      if (elInic)   elInic.textContent   = iniciales;
+      if (elRol) {
+        const ROL_LABEL = {superadmin:'Superadmin', admin:'Administrador', supervisor:'Supervisor', trabajador:'Inspector'};
+        elRol.textContent = ROL_LABEL[rol] || rol;
+      }
+      const avatarEl = document.getElementById('sb-avatar');
+      if (avatarEl) {
+        const COLORS = {superadmin:'#a78bfa', admin:'#38bdf8', supervisor:'#34d399', trabajador:'#fbbf24'};
+        avatarEl.style.background = COLORS[rol] || 'var(--accent)';
+      }
+      // Construir menú lateral según rol
+      const cfg = NAV_CONFIG[rol] || NAV_CONFIG['trabajador'];
+      const nav = document.getElementById('sidebar-nav');
+      if (nav && cfg) {
+        nav.innerHTML = cfg.map(item => {
+          if (item.divider) return '<div style="height:1px;background:var(--border);margin:8px 12px;"></div>';
+          if (item.section) return `<div class="nav-section-label">${_t(item.section)||item.section}</div>`;
+          const active = window.location.pathname === item.href ? ' active' : '';
+          return `<a class="nav-item${active}" href="${item.href}">
+            <span class="icon">${item.icon}</span>
+            <span class="label" data-i18n="${item.label}">${_t(item.label)||item.label}</span>
+          </a>`;
+        }).join('');
+      }
+    } catch(e) {
+      const elNombre = document.getElementById('sb-nombre');
+      if (elNombre) elNombre.textContent = '—';
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    inicializarBase();
+    setLang(localStorage.getItem('sqa_lang') || 'es', false);
+    registrarSW();
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,790 @@
+{% extends "base.html" %}
+
+{% block title %}Subir Informe{% endblock %}
+{% block page_title %}Frente Operativo{% endblock %}
+{% block page_subtitle %}{% if proyecto_vinculado %}Proyecto {{ id_proyecto }}{% else %}Sin proyecto asignado{% endif %}{% endblock %}
+
+{% block extra_styles %}
+.layout { max-width: 760px; margin: 0 auto; }
+
+.banner-bloqueo { background: #c2410c; border: 1px solid #ea580c; border-radius: 8px;
+                  padding: 16px 20px; display: flex; justify-content: space-between;
+                  align-items: center; gap: 20px; margin-bottom: 24px; flex-wrap: wrap; }
+.banner-text { display:flex; align-items:center; gap:12px; font-size:13px; color:#ffedd5;
+               font-weight:500; line-height:1.4; }
+.banner-text b { background:#7c2d12; padding:4px 8px; border-radius:4px; font-size:11px; }
+.cluster { display:flex; align-items:center; background:var(--bg); border:1px solid #9a3412;
+           border-radius:6px; padding:2px 8px; }
+.prefix { font-family:'JetBrains Mono',monospace; font-weight:700; color:var(--txt3); font-size:14px; }
+.digits { background:transparent; border:none; outline:none; color:#34d399;
+          font-family:'JetBrains Mono',monospace; font-weight:700; font-size:14px;
+          width:50px; letter-spacing:1px; text-align:center; }
+
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+.fg { margin-bottom: 18px; }
+
+.dropzone { border:2px dashed var(--border2); background:var(--bg2); padding:30px;
+            border-radius:6px; text-align:center; color:var(--txt2); font-size:13px;
+            cursor:pointer; transition:all 0.2s; margin-bottom:18px; position:relative; }
+.dropzone:hover, .dropzone.drag { border-color:var(--accent); color:#fff; background:#0f2040; }
+.dropzone.has-file { border-color:var(--green); border-style:solid; background:rgba(16,185,129,0.05); color:#34d399; }
+.dropzone strong { color:var(--accent); }
+.dropzone input[type=file] { position:absolute; inset:0; opacity:0; cursor:pointer; }
+
+.btn-submit { width:100%; padding:15px; font-size:13px; font-weight:700; text-transform:uppercase;
+              border-radius:6px; border:none; letter-spacing:0.5px; transition:all 0.2s; }
+.btn-submit:disabled { background:var(--border); color:var(--txt3); cursor:not-allowed; }
+.btn-submit.ready { background:var(--accent2); color:#fff; cursor:pointer; }
+.btn-submit.ready:hover { background:#0369a1; }
+.btn-submit.loading { background:#075985; color:#bae6fd; cursor:wait; }
+
+.fb { font-size:13px; font-weight:600; margin:16px 4px; text-align:center; padding:12px 18px;
+      border-radius:6px; display:none; }
+.fb.error { color:#f87171; background:rgba(239,68,68,0.08); display:block; }
+.fb.success { color:#34d399; background:rgba(16,185,129,0.08); display:block; }
+.fb.info { color:var(--accent); background:rgba(56,189,248,0.08); display:block; }
+
+/* Procesamiento en vivo */
+.proc-card { background:var(--bg2); border:1px solid var(--accent); border-radius:8px;
+             padding:18px 20px; margin-bottom:18px; display:none; }
+.proc-card.show { display:block; }
+.proc-title { font-size:13px; font-weight:700; color:var(--accent); display:flex;
+              align-items:center; gap:8px; margin-bottom:10px; }
+.spinner { width:16px; height:16px; border:2px solid var(--border2); border-top-color:var(--accent);
+           border-radius:50%; animation:spin 0.8s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.proc-step { font-size:12px; color:var(--txt2); padding:4px 0; display:flex; align-items:center; gap:8px; }
+.proc-step .dot { width:6px; height:6px; border-radius:50%; background:var(--border2); }
+.proc-step.done .dot { background:var(--green); }
+.proc-step.done { color:var(--txt); }
+
+/* Mis reportes recientes */
+.mini-rep { display:flex; align-items:center; gap:12px; padding:10px 14px;
+            border-bottom:1px solid rgba(30,41,59,0.5); }
+.mini-rep:last-child { border-bottom:none; }
+.mini-rep .ico { font-size:16px; }
+.mini-rep .info { flex:1; min-width:0; }
+.mini-rep .oc { font-size:12px; font-weight:700; font-family:'JetBrains Mono',monospace; color:var(--accent); }
+.mini-rep .meta { font-size:11px; color:var(--txt3); }
+
+@media(max-width:700px){ .form-row { grid-template-columns:1fr; } }
+
+/* Upload Zone unificada */
+.upload-zone { border:2px dashed var(--border2); background:var(--bg2); border-radius:10px;
+               text-align:center; cursor:pointer; transition:all 0.2s; margin-bottom:14px;
+               padding:32px 24px; position:relative; }
+.upload-zone:hover, .upload-zone.drag { border-color:var(--accent); background:#0f2040; }
+.upload-zone.has-file { border-color:var(--green); border-style:solid; background:rgba(16,185,129,0.04); }
+.uz-icon { font-size:28px; margin-bottom:8px; color:var(--txt3); }
+.uz-title { font-size:15px; font-weight:700; color:var(--txt); margin-bottom:4px; }
+.uz-sub { font-size:12px; color:var(--txt3); margin-bottom:16px; }
+.uz-btns { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+.uz-btn { display:flex; align-items:center; gap:8px; padding:10px 20px; border-radius:8px;
+          border:1px solid var(--border2); background:var(--bg3); color:var(--txt);
+          font-size:13px; font-weight:600; cursor:pointer; transition:all 0.18s; font-family:'Inter',sans-serif; }
+.uz-btn:hover { border-color:var(--accent); color:var(--accent); background:rgba(56,189,248,0.07); }
+.uz-btn-icon { font-size:16px; }
+.uz-btn-clear { padding:6px 14px; border-radius:6px; border:1px solid var(--border2);
+                background:transparent; color:var(--txt3); font-size:11px; cursor:pointer;
+                font-family:'Inter',sans-serif; transition:all 0.15s; }
+.uz-btn-clear:hover { border-color:var(--red); color:#f87171; }
+
+/* OCR status */
+.ocr-status { background:var(--bg2); border:1px solid var(--border); border-radius:6px;
+              padding:10px 14px; font-size:12px; margin-bottom:14px; display:none;
+              align-items:center; gap:10px; }
+.ocr-status.show { display:flex; }
+.ocr-status.ok   { border-color:var(--green); color:#34d399; }
+.ocr-status.proc { border-color:var(--accent); color:var(--accent); }
+.ocr-status.err  { border-color:var(--red); color:#f87171; }
+
+/* Preview foto */
+.foto-preview { width:100%; max-height:200px; object-fit:contain; border-radius:6px;
+                border:1px solid var(--border); margin-bottom:8px; display:none; }
+
+/* Auto-detección */
+.field-wrap { position: relative; }
+.detect-badge { position:absolute; right:8px; top:50%; transform:translateY(-50%);
+                font-size:10px; font-weight:700; padding:2px 7px; border-radius:10px;
+                pointer-events:none; }
+.detect-badge.ok  { background:rgba(16,185,129,0.15); color:#34d399; }
+.detect-badge.miss { background:rgba(100,116,139,0.15); color:var(--txt3); }
+.detect-badge.spin { background:rgba(56,189,248,0.1); color:var(--accent); }
+.input-detecting { border-color: var(--accent) !important; transition: border-color 0.3s; }
+.input-ok        { border-color: var(--green)  !important; }
+.input-miss      { border-color: var(--border2)!important; }
+
+.detect-bar { background:var(--bg2); border:1px solid var(--accent);
+              border-radius:6px; padding:10px 14px; margin-bottom:14px;
+              font-size:12px; color:var(--accent); display:none;
+              align-items:center; gap:10px; }
+.detect-bar.show { display:flex; }
+.detect-bar .spinner { flex-shrink:0; }
+{% endblock %}
+
+{% block content %}
+<div class="layout">
+
+  {% if not proyecto_vinculado %}
+  <div class="banner-bloqueo">
+    <div class="banner-text">
+      <b>MODO BLOQUEADO</b>
+      Sin ID de Proyecto asignado. Ingrese el correlativo para liberar el formulario.
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="cluster">
+        <span class="prefix">SQA-2026-</span>
+        <input type="text" id="digits" class="digits" placeholder="XXXX" maxlength="4"
+               oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="vincular()">Vincular ID</button>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Mis últimos reportes -->
+  <div class="card" style="margin-bottom:24px;">
+    <div class="card-header">
+      <span class="card-title"> Mis Últimos Reportes</span>
+      <a href="/mis-reportes" style="color:var(--accent);font-size:12px;text-decoration:none;">Ver todos →</a>
+    </div>
+    <div id="mis-reportes-mini">
+      <div style="padding:20px;text-align:center;color:var(--txt3);font-size:13px;">Cargando...</div>
+    </div>
+  </div>
+
+  <!-- Procesamiento en vivo -->
+  <div class="proc-card" id="proc-card">
+    <div class="proc-title"><span class="spinner"></span> Procesando con Gemini IA...</div>
+    <div class="proc-step" id="step-1"><span class="dot"></span> Subiendo PDF al servidor</div>
+    <div class="proc-step" id="step-2"><span class="dot"></span> Gemini analizando documento</div>
+    <div class="proc-step" id="step-3"><span class="dot"></span> Guardando en base de datos</div>
+    <div class="proc-step" id="step-4"><span class="dot"></span> Notificando al supervisor</div>
+  </div>
+
+  <!-- Formulario -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"> Ingreso de Informe de Inspección</span>
+    </div>
+    <div class="card-body">
+      <div id="form-msg" class="fb"></div>
+
+      <!-- Barra de detección automática -->
+      <div class="detect-bar" id="detect-bar">
+        <span class="spinner"></span>
+        <span id="detect-msg">Leyendo PDF con IA...</span>
+      </div>
+
+      <div class="form-row">
+        <div class="fg">
+          <label class="label">Código de Documento (OC / NCR / FAT / ITP)</label>
+          <div class="field-wrap">
+            <input type="text" id="f-oc" class="input" placeholder="Detección automática..."
+                   {% if not proyecto_vinculado %}disabled{% endif %}>
+            <span class="detect-badge" id="badge-oc" style="display:none"></span>
+          </div>
+        </div>
+        <div class="fg">
+          <label class="label">Nombre del Proveedor</label>
+          <div class="field-wrap">
+            <input type="text" id="f-proveedor" class="input" placeholder="Detección automática..."
+                   {% if not proyecto_vinculado %}disabled{% endif %}>
+            <span class="detect-badge" id="badge-prov" style="display:none"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="fg">
+        <label class="label">Desviación detectada (%) — opcional</label>
+        <div class="field-wrap">
+          <input type="text" id="f-desviacion" class="input" placeholder="Detección automática..."
+                 {% if not proyecto_vinculado %}disabled{% endif %}>
+          <span class="detect-badge" id="badge-desv" style="display:none"></span>
+        </div>
+      </div>
+
+      <!-- Zona única de subida — PDF o Foto -->
+      <div class="upload-zone {% if not proyecto_vinculado %}disabled{% endif %}" id="upload-zone"
+           ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="dzDrop(event)"
+           onclick="uploadZoneClick()" style="{% if not proyecto_vinculado %}pointer-events:none;opacity:0.5;{% endif %}">
+
+        <!-- Inputs ocultos -->
+        <input type="file" id="pdf-input"  accept=".pdf" multiple style="display:none"
+               {% if not proyecto_vinculado %}disabled{% endif %} onchange="fileSel(this)">
+        <input type="file" id="foto-input" accept="image/*" capture="environment" style="display:none"
+               {% if not proyecto_vinculado %}disabled{% endif %} onchange="fotoSel(this)">
+
+        <!-- Estado: vacío -->
+        <div id="uz-empty">
+          <div class="uz-icon">⬆</div>
+          <div class="uz-title">Sube tu informe</div>
+          <div class="uz-sub">Arrastra un PDF aquí, o elige una opción:</div>
+          <div class="uz-btns">
+            <button class="uz-btn uz-pdf" onclick="event.stopPropagation(); document.getElementById('pdf-input').click()">
+              <span class="uz-btn-icon"></span>
+              <span class="uz-btn-label">Subir PDF</span>
+            </button>
+            <button class="uz-btn uz-cam" onclick="event.stopPropagation(); abrirCamara()">
+              <span class="uz-btn-icon"></span>
+              <span class="uz-btn-label" id="cam-label">Tomar Foto</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Estado: archivo seleccionado -->
+        <div id="uz-selected" style="display:none;">
+          <img id="foto-preview" class="foto-preview" style="display:none;">
+          <div id="uz-file-name" style="font-size:13px;font-weight:600;color:#fff;margin-bottom:4px;"></div>
+          <div id="uz-file-meta" style="font-size:11px;color:var(--txt3);margin-bottom:12px;"></div>
+          <button class="uz-btn-clear" onclick="event.stopPropagation(); limpiarArchivo()">✕ Quitar archivo</button>
+        </div>
+
+        <!-- OCR Status -->
+        <div class="ocr-status" id="ocr-status">
+          <span class="spinner" id="ocr-spinner" style="display:none;"></span>
+          <span id="ocr-msg"></span>
+        </div>
+      </div>
+      <div id="file-info" style="font-size:12px;color:var(--txt2);margin-bottom:8px;"></div>
+
+      {% if proyecto_vinculado %}
+        <button class="btn-submit ready" id="btn-sub" onclick="enviar()">Enviar Reporte a Inspección</button>
+      {% else %}
+        <button class="btn-submit" id="btn-sub" disabled>Bloqueado — Ingrese ID de Proyecto</button>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── Extracción de texto server-side (pypdf) — más confiable que pdfjs ─────────
+async function extraerTextoPDF(file){
+  try {
+    const fd = new FormData();
+    fd.append('pdf', file);
+    const resp = await fetch('/api/extraer-texto-pdf', { method: 'POST', body: fd });
+    if(!resp.ok) return '';
+    const data = await resp.json();
+    console.log('[server-pdf] Texto extraído:', data.texto?.length || 0, 'chars | tiene_texto:', data.tiene_texto);
+    return data.texto || '';
+  } catch(e) {
+    console.error('[server-pdf] Error:', e);
+    return '';
+  }
+}
+
+// ── Detectar campos: regex → Gemini texto → Gemini vision PDF ─────────────────
+async function detectarCampos(texto, archivoPDF){
+  try {
+    // Si hay texto, enviar texto (backend decide: regex primero, luego Gemini)
+    if(texto && texto.trim().length >= 30){
+      const resp = await fetch('/api/detectar-campos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texto: texto.substring(0, 4000) })
+      });
+      if(resp.ok){
+        const data = await resp.json();
+        const campos = data.campos || {};
+        console.log('[detectar]', data.metodo, campos);
+        if(campos.oc || campos.proveedor) return campos;
+      }
+    }
+    // Fallback: enviar PDF directo a Gemini vision (funciona con escaneados)
+    if(archivoPDF){
+      console.log('[detectar] Fallback: enviando PDF a Gemini vision...');
+      const fd = new FormData();
+      fd.append('pdf', archivoPDF);
+      if(texto) fd.append('texto', texto.substring(0, 4000));
+      const resp = await fetch('/api/detectar-campos', { method: 'POST', body: fd });
+      if(resp.ok){
+        const data = await resp.json();
+        console.log('[detectar]', data.metodo, data.campos);
+        return data.campos || {};
+      }
+    }
+    return {};
+  } catch(e) { console.warn('detectarCampos:', e); return {}; }
+}
+
+// ── Mostrar badge en campo ────────────────────────────────────────────────────
+function setBadge(id, encontrado){
+  const b = document.getElementById(id);
+  const inputId = { 'badge-oc':'f-oc', 'badge-prov':'f-proveedor', 'badge-desv':'f-desviacion' }[id];
+  const inp = document.getElementById(inputId);
+  b.style.display = 'inline';
+  if(encontrado){
+    b.className = 'detect-badge ok'; b.textContent = '✓ IA';
+    inp.classList.remove('input-detecting','input-miss'); inp.classList.add('input-ok');
+  } else {
+    b.className = 'detect-badge miss'; b.textContent = '— no encontrado';
+    inp.classList.remove('input-detecting','input-ok'); inp.classList.add('input-miss');
+  }
+}
+
+function setDetecting(ids){
+  ids.forEach(id => {
+    const b = document.getElementById(id);
+    const inputId = { 'badge-oc':'f-oc', 'badge-prov':'f-proveedor', 'badge-desv':'f-desviacion' }[id];
+    const inp = document.getElementById(inputId);
+    b.style.display = 'inline'; b.className = 'detect-badge spin'; b.textContent = '...';
+    inp.classList.add('input-detecting');
+  });
+}
+
+// ── Auto-detección al seleccionar archivo(s) ─────────────────────────────────
+async function autoDetectar(files){
+  if(!files.length) return;
+
+  const bar = document.getElementById('detect-bar');
+  const barMsg = document.getElementById('detect-msg');
+
+  // Si hay múltiples PDFs, informar al usuario y no intentar detectar
+  if(files.length > 1){
+    bar.classList.add('show');
+    bar.style.borderColor = 'var(--yellow)';
+    barMsg.textContent = `Has seleccionado ${files.length} archivos. La detección automática no está disponible para múltiples PDFs — ingresa los datos manualmente para cada envío, o sube los archivos de uno en uno.`;
+    document.getElementById('ocr-spinner') && (document.getElementById('ocr-spinner').style.display = 'none');
+    // Limpiar badges
+    ['badge-oc','badge-prov','badge-desv'].forEach(id => {
+      const b = document.getElementById(id);
+      if(b) { b.style.display='none'; }
+    });
+    setTimeout(() => { bar.classList.remove('show'); bar.style.borderColor = ''; }, 6000);
+    return;
+  }
+
+  bar.classList.add('show');
+  bar.style.borderColor = '';
+  setDetecting(['badge-oc','badge-prov','badge-desv']);
+
+  const file = files[0];
+  barMsg.textContent = `Leyendo "${file.name}"...`;
+
+  try {
+    const texto = await extraerTextoPDF(file);
+    const esEscaneado = !texto || texto.trim().length < 30;
+
+    if(esEscaneado){
+      barMsg.textContent = ' PDF escaneado detectado — usando Gemini Vision para extraer datos...';
+      bar.style.borderColor = 'var(--yellow,#facc15)';
+    } else {
+      barMsg.textContent = 'Analizando con IA...';
+    }
+
+    const campos = await detectarCampos(texto, file);
+
+    // OC / código de documento
+    if(campos.oc){
+      document.getElementById('f-oc').value = campos.oc;
+      setBadge('badge-oc', true);
+    } else {
+      document.getElementById('f-oc').value = '';
+      document.getElementById('f-oc').placeholder = 'No detectado — ingrese manualmente';
+      setBadge('badge-oc', false);
+    }
+
+    // Proveedor
+    if(campos.proveedor){
+      document.getElementById('f-proveedor').value = campos.proveedor;
+      setBadge('badge-prov', true);
+    } else {
+      document.getElementById('f-proveedor').value = '';
+      document.getElementById('f-proveedor').placeholder = 'No detectado — ingrese manualmente';
+      setBadge('badge-prov', false);
+    }
+
+    // Desviación
+    if(campos.desviacion !== null && campos.desviacion !== undefined){
+      document.getElementById('f-desviacion').value = campos.desviacion;
+      setBadge('badge-desv', true);
+    } else {
+      setBadge('badge-desv', false);
+    }
+
+    const detectados = [campos.oc, campos.proveedor].filter(Boolean).length;
+    bar.style.borderColor = detectados > 0 ? '' : 'var(--yellow,#facc15)';
+    barMsg.textContent = detectados > 0
+      ? `✓ ${detectados} campo(s) detectados${esEscaneado ? ' (Gemini Vision)' : ''}. Verifique antes de enviar.`
+      : '⚠ No se detectaron campos. Ingrese los datos manualmente.';
+
+    setTimeout(() => bar.classList.remove('show'), 5000);
+
+  } catch(e) {
+    barMsg.textContent = '⚠ No se pudo leer el PDF. Complete los campos manualmente.';
+    ['badge-oc','badge-prov','badge-desv'].forEach(id => setBadge(id, false));
+    setTimeout(() => bar.classList.remove('show'), 3000);
+  }
+}
+
+// ── Archivo(s) seleccionados ──────────────────────────────────────────────────
+let archivos = [];
+
+function uploadZoneClick(){
+  // Sólo trigger cuando se hace clic en el fondo vacío (no en los botones internos)
+}
+
+function abrirCamara(){
+  const isMobile = /Mobi|Android/i.test(navigator.userAgent);
+  const input = document.getElementById('foto-input');
+  if(isMobile){
+    input.setAttribute('capture','environment');
+  } else {
+    input.removeAttribute('capture'); // en desktop abre galería/archivos
+  }
+  input.click();
+}
+
+function mostrarSeleccionado(nombre, meta){
+  document.getElementById('uz-empty').style.display = 'none';
+  document.getElementById('uz-selected').style.display = 'block';
+  document.getElementById('uz-file-name').textContent = nombre;
+  document.getElementById('uz-file-meta').textContent = meta;
+  document.getElementById('upload-zone').classList.add('has-file');
+}
+
+function limpiarArchivo(){
+  archivos = []; fotoArchivo = null; fotoConvertida = null; modoActual = 'pdf';
+  document.getElementById('uz-empty').style.display = 'block';
+  document.getElementById('uz-selected').style.display = 'none';
+  document.getElementById('foto-preview').style.display = 'none';
+  document.getElementById('foto-preview').src = '';
+  document.getElementById('upload-zone').classList.remove('has-file');
+  document.getElementById('pdf-input').value = '';
+  document.getElementById('foto-input').value = '';
+  document.getElementById('file-info').textContent = '';
+  setOcrStatus('');
+}
+
+function fileSel(i){
+  if(!i.files || !i.files.length) return;
+  const todosLosPdfs = Array.from(i.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+  modoActual = 'pdf';
+
+  // BATCH: 2+ archivos → mostrar opción de procesar en paralelo
+  if(todosLosPdfs.length >= 2){
+    archivos = todosLosPdfs;
+    const totalKB = archivos.reduce((s,f) => s+f.size, 0)/1024;
+    mostrarSeleccionado(`${archivos.length} archivos PDF`, `${totalKB.toFixed(1)} KB total`);
+    const bar = document.getElementById('detect-bar');
+    const barMsg = document.getElementById('detect-msg');
+    bar.classList.add('show');
+    bar.style.borderColor = 'var(--accent)';
+    barMsg.innerHTML = ` <strong>${archivos.length} PDFs seleccionados</strong> —
+      <button onclick="enviarBatch(document.getElementById('pdf-input').files)"
+        style="padding:3px 12px;border-radius:5px;background:var(--accent2);color:#fff;border:none;cursor:pointer;font-size:12px;font-weight:700;margin-left:6px;">
+        ⚡ Procesar todos en paralelo
+      </button>
+      <span style="margin-left:8px;font-size:11px;color:var(--txt3);">o sube de uno en uno para detección automática de OC</span>`;
+    return;
+  }
+
+  // NORMAL: 1 archivo → detección automática de OC
+  archivos = todosLosPdfs;
+  if(archivos.length === 1){
+    mostrarSeleccionado(archivos[0].name, `${(archivos[0].size/1024).toFixed(1)} KB — PDF listo`);
+  }
+  autoDetectar(archivos);
+}
+function dzOver(e){ e.preventDefault(); document.getElementById('upload-zone').classList.add('drag'); }
+function dzLeave(e){ document.getElementById('upload-zone').classList.remove('drag'); }
+function dzDrop(e){
+  e.preventDefault(); document.getElementById('upload-zone').classList.remove('drag');
+  const files = Array.from(e.dataTransfer.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+  if(files.length){ archivos = files; modoActual = 'pdf';
+    mostrarSeleccionado(files.length === 1 ? files[0].name : `${files.length} archivos PDF`,
+      files.length === 1 ? `${(files[0].size/1024).toFixed(1)} KB` : `${(files.reduce((s,f)=>s+f.size,0)/1024).toFixed(1)} KB`);
+    autoDetectar(archivos);
+  } else msg('Solo se aceptan archivos PDF.','error');
+}
+
+async function vincular(){
+  const d = document.getElementById('digits').value.trim();
+  if(d.length !== 4){ msg('Ingrese los 4 dígitos del ID de Proyecto.','error'); return; }
+  const r = await fetch('/api/proyectos/vincular_directo',{
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({id_proyecto: d})
+  }).then(r => r.json());
+  if(r.success){ msg('✓ Sincronizado. Recargando...','success'); setTimeout(() => location.reload(), 1200); }
+  else msg('✕ '+r.error,'error');
+}
+
+function setStep(n){ document.getElementById('step-'+n).classList.add('done'); }
+
+async function enviarPDF(){
+  const oc   = document.getElementById('f-oc').value.trim();
+  const prov = document.getElementById('f-proveedor').value.trim();
+  const desv = document.getElementById('f-desviacion').value.trim();
+  const btn  = document.getElementById('btn-sub');
+
+  if(!oc)  { msg('✕ El código de OC es obligatorio.','error'); return; }
+  if(!prov){ msg('✕ El nombre del proveedor es obligatorio.','error'); return; }
+  if(!archivos.length){ msg('✕ Adjunte al menos un informe PDF.','error'); return; }
+
+  btn.disabled = true; btn.className = 'btn-submit loading'; btn.textContent = 'Procesando...';
+  document.getElementById('form-msg').className = 'fb';
+
+  const pc = document.getElementById('proc-card');
+  pc.classList.add('show');
+  ['1','2','3','4'].forEach(n => document.getElementById('step-'+n).classList.remove('done'));
+
+  const fd = new FormData();
+  archivos.forEach(f => fd.append('pdfs', f));
+  fd.append('oc', oc); fd.append('proveedor', prov); fd.append('desviacion', desv);
+
+  setStep(1);
+  try{
+    const r = await fetch('/api/alertas/subir',{method:'POST',body:fd}).then(r=>r.json());
+    if(r.success){
+      setTimeout(() => setStep(2), 600);
+      setTimeout(() => setStep(3), 1800);
+      setTimeout(() => {
+        setStep(4);
+        msg('✓ '+r.mensaje,'success');
+        if(typeof toast === 'function') toast('✓ Reporte enviado correctamente');
+        // Limpiar
+        document.getElementById('f-oc').value = '';
+        document.getElementById('f-proveedor').value = '';
+        document.getElementById('f-desviacion').value = '';
+        ['badge-oc','badge-prov','badge-desv'].forEach(id => {
+          const b = document.getElementById(id); b.style.display='none';
+        });
+        ['f-oc','f-proveedor','f-desviacion'].forEach(id => {
+          document.getElementById(id).classList.remove('input-ok','input-miss','input-detecting');
+        });
+        limpiarArchivo();
+        // Recargar inmediatamente (registro en_espera ya visible) y luego cuando Gemini termina
+        cargarMisReportes();
+        pc.classList.remove('show');
+        setTimeout(() => cargarMisReportes(), 8000);   // ~cuando Gemini termina
+        setTimeout(() => cargarMisReportes(), 20000);  // fallback si tardó más
+      }, 2600);
+    } else {
+      pc.classList.remove('show');
+      msg('✕ '+(r.error||'Error'),'error');
+    }
+  } catch(e){
+    pc.classList.remove('show');
+    msg('✕ Error de red.','error');
+  } finally {
+    setTimeout(() => {
+      btn.disabled = false; btn.className = 'btn-submit ready';
+      btn.textContent = 'Enviar Reporte a Inspección';
+    }, 2600);
+  }
+}
+
+function msg(t,tipo){ const e=document.getElementById('form-msg'); e.textContent=t; e.className='fb '+tipo; }
+
+let _refreshTimer = null;
+
+function badgeEstado(e) {
+  const MAP = {
+    aprobado:       { label:'Aprobado',     color:'#10b981', bg:'rgba(16,185,129,.12)',  icon:'✅' },
+    rechazado:      { label:'Rechazado',    color:'#ef4444', bg:'rgba(239,68,68,.12)',   icon:'❌' },
+    en_espera:      { label:'En revisión',  color:'#38bdf8', bg:'rgba(56,189,248,.12)',  icon:'⏳', spin:true },
+    procesando:     { label:'En revisión',  color:'#38bdf8', bg:'rgba(56,189,248,.12)',  icon:'⏳', spin:true },
+    revision_manual:{ label:'Revisión manual', color:'#f59e0b', bg:'rgba(245,158,11,.12)', icon:'⚠️' },
+  };
+  const s = MAP[e] || { label: e||'—', color:'#64748b', bg:'rgba(100,116,139,.1)', icon:'📄' };
+  const spinHtml = s.spin
+    ? `<span style="display:inline-block;width:8px;height:8px;border:1.5px solid ${s.color};
+        border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;
+        margin-right:4px;vertical-align:middle;"></span>`
+    : `<span style="margin-right:4px;">${s.icon}</span>`;
+  return `<span style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;
+    font-size:11px;font-weight:700;background:${s.bg};color:${s.color};
+    border:1px solid ${s.color}33;white-space:nowrap;">
+    ${spinHtml}${s.label}</span>`;
+}
+
+async function cargarMisReportes(){
+  try{
+    const lang = localStorage.getItem('sqa_lang') || 'es';
+    const res  = await fetch('/api/mis-informes');
+    const data = await res.json();
+    const reps = Array.isArray(data) ? data : [];
+    const c = document.getElementById('mis-reportes-mini');
+    if(!reps.length){
+      c.innerHTML='<div style="padding:20px;text-align:center;color:var(--txt3);font-size:13px;">'
+        +(lang==='en'?'No reports uploaded yet':'Aún no has subido reportes')+'</div>';
+      clearInterval(_refreshTimer); _refreshTimer = null;
+      return;
+    }
+
+    // ¿Hay reportes pendientes de procesar? → auto-refresh cada 7s
+    const hayPendientes = reps.some(r => ['en_espera','procesando'].includes(r.estado));
+    if(hayPendientes && !_refreshTimer){
+      _refreshTimer = setInterval(cargarMisReportes, 7000);
+    } else if(!hayPendientes && _refreshTimer){
+      clearInterval(_refreshTimer); _refreshTimer = null;
+    }
+
+    c.innerHTML = reps.slice(0,5).map(r => {
+      const fecha = r.fecha_procesado
+        ? new Date(r.fecha_procesado).toLocaleDateString(lang==='en'?'en-US':'es-CL')
+        : (lang==='en'?'Processing…':'Procesando…');
+      const score = r.score_gemini != null
+        ? `<span style="font-size:11px;font-weight:700;font-family:'JetBrains Mono',monospace;
+            color:${r.score_gemini>=70?'#10b981':r.score_gemini>=40?'#f59e0b':'#ef4444'};">
+            ${Math.round(r.score_gemini)}/100</span>` : '';
+      return `
+        <div class="mini-rep" style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid rgba(30,41,59,0.5);">
+          <div class="info" style="flex:1;min-width:0;">
+            <div class="oc" style="font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--accent);">${r.numero_oc||'—'}</div>
+            <div class="meta" style="font-size:11px;color:var(--txt3);margin-top:2px;">${r.proveedor||'—'} · ${fecha}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+            ${score}
+            ${badgeEstado(r.estado)}
+          </div>
+        </div>`;
+    }).join('');
+  } catch(e){ console.warn('cargarMisReportes:', e); }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  cargarMisReportes();
+  // Ajustar label del botón de cámara según dispositivo
+  const isMobile = /Mobi|Android/i.test(navigator.userAgent);
+  const camLabel = document.getElementById('cam-label');
+  if(camLabel) camLabel.textContent = isMobile ? 'Tomar Foto' : 'Subir Imagen';
+});
+
+// ── Modo actual: 'pdf' | 'foto' ───────────────────────────────────────────────
+let modoActual = 'pdf';
+let fotoArchivo = null;
+let fotoConvertida = null;
+
+function setOcrStatus(tipo, texto) {
+  const el = document.getElementById('ocr-status');
+  const sp = document.getElementById('ocr-spinner');
+  const tx = document.getElementById('ocr-msg');
+  if (!tipo) { el.className = 'ocr-status'; return; }
+  el.className = 'ocr-status show ' + tipo;
+  sp.style.display = tipo === 'proc' ? 'inline-block' : 'none';
+  tx.textContent = texto;
+}
+
+async function fotoSel(input) {
+  if (!input.files || !input.files[0]) return;
+  fotoArchivo = input.files[0];
+  fotoConvertida = null;
+  modoActual = 'foto';
+
+  // Preview + mostrar estado seleccionado
+  const prev = document.getElementById('foto-preview');
+  const url  = URL.createObjectURL(fotoArchivo);
+  prev.src = url; prev.style.display = 'block';
+  mostrarSeleccionado(fotoArchivo.name, `${(fotoArchivo.size/1024).toFixed(1)} KB — imagen`);
+
+  // Enviar al backend para OCR
+  setOcrStatus('proc', 'Procesando imagen con OCR... esto puede tomar unos segundos');
+
+  try {
+    const fd = new FormData();
+    fd.append('imagen', fotoArchivo);
+
+    const r = await fetch('/api/ocr/convertir', { method: 'POST', body: fd }).then(r => r.json());
+
+    if (r.success) {
+      // Convertir base64 a File para poder subirlo como PDF
+      const pdfBytes = Uint8Array.from(atob(r.pdf_base64), c => c.charCodeAt(0));
+      const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+      fotoConvertida = new File([blob], r.nombre_pdf, { type: 'application/pdf' });
+
+      setOcrStatus('ok', `✓ Imagen convertida a PDF (${(blob.size/1024).toFixed(0)} KB) — listo para enviar`);
+
+      // Auto-detectar campos con el texto extraído
+      if (r.texto_extraido && r.texto_extraido.length > 50) {
+        const bar = document.getElementById('detect-bar');
+        const barMsg = document.getElementById('detect-msg');
+        bar.classList.add('show');
+        setDetecting(['badge-oc','badge-prov','badge-desv']);
+        barMsg.textContent = 'Detectando OC y proveedor desde imagen...';
+        try {
+          const campos = await detectarCampos(r.texto_extraido);
+          if (campos.oc) { document.getElementById('f-oc').value = campos.oc; setBadge('badge-oc', true); }
+          else { document.getElementById('f-oc').value = 'Sin OC Identificada'; setBadge('badge-oc', false); }
+          if (campos.proveedor) { document.getElementById('f-proveedor').value = campos.proveedor; setBadge('badge-prov', true); }
+          else { setBadge('badge-prov', false); }
+          if (campos.desviacion) { document.getElementById('f-desviacion').value = campos.desviacion; setBadge('badge-desv', true); }
+          else { setBadge('badge-desv', false); }
+          barMsg.textContent = '✓ Datos extraídos desde la imagen.';
+          setTimeout(() => bar.classList.remove('show'), 3000);
+        } catch(e) { bar.classList.remove('show'); }
+      }
+    } else {
+      setOcrStatus('err', '⚠ ' + (r.error || 'No se pudo procesar la imagen') + ' — puede subir igualmente');
+      // Igual permite enviar la imagen como fallback
+      fotoConvertida = fotoArchivo;
+    }
+  } catch(e) {
+    setOcrStatus('err', '⚠ Sin conexión con el servidor — verifique su señal');
+    fotoConvertida = null;
+  }
+}
+
+// ── Función enviar principal ──────────────────────────────────────────────
+async function enviar() {
+  if (modoActual === 'foto') {
+    if (!fotoArchivo) { msg('✕ Seleccione una foto del informe.', 'error'); return; }
+    if (!fotoConvertida) { msg('✕ Espere a que finalice el procesamiento OCR.', 'error'); return; }
+    archivos = [fotoConvertida];
+    await enviarPDF();
+    archivos = [];
+  } else {
+    await enviarPDF();
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  MEJORA #5 — BATCH PDF PROCESSING
+// ══════════════════════════════════════════════════════════════════════════════
+async function enviarBatch(files) {
+  if (!files || files.length < 2) return;
+  const bar = document.getElementById('detect-bar');
+  const barMsg = document.getElementById('detect-msg');
+  bar.classList.add('show');
+  bar.style.borderColor = 'var(--accent)';
+
+  const fd = new FormData();
+  [...files].forEach(f => fd.append('pdfs', f));
+
+  barMsg.textContent = `⬆ Enviando ${files.length} PDFs al servidor para análisis paralelo con Gemini…`;
+
+  // Progress visual
+  let dots = 0;
+  const intv = setInterval(() => {
+    dots = (dots + 1) % 4;
+    barMsg.textContent = `⚡ Procesando ${files.length} PDFs en paralelo${'...'.slice(0, dots + 1)}`;
+  }, 700);
+
+  try {
+    const res = await fetch('/api/batch/subir', { method: 'POST', body: fd });
+    clearInterval(intv);
+    const data = await res.json();
+    if (data.exitosos !== undefined) {
+      barMsg.textContent = `✓ Batch completado: ${data.exitosos}/${data.total} exitosos${data.fallidos > 0 ? ` · ${data.fallidos} fallidos` : ''}`;
+      bar.style.borderColor = data.fallidos > 0 ? 'var(--yellow)' : '';
+      cargarMisReportes();
+      setTimeout(() => cargarMisReportes(), 8000);
+      setTimeout(() => { bar.classList.remove('show'); bar.style.borderColor = ''; }, 8000);
+    } else {
+      barMsg.textContent = `✕ Error en batch: ${data.error || 'desconocido'}`;
+      bar.style.borderColor = 'var(--red)';
+    }
+  } catch (e) {
+    clearInterval(intv);
+    barMsg.textContent = `✕ Error de red en batch: ${e.message}`;
+    bar.style.borderColor = 'var(--red)';
+  }
+}
+
+// batch procesado directamente en fileSel() arriba
+</script>
+{% endblock %}

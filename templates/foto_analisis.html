@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+{% block title %}Análisis Visual IA{% endblock %}
+{% block page_title %}<span data-i18n="photo_analysis_title">Análisis Visual IA</span>{% endblock %}
+{% block page_subtitle %}<span data-i18n="photo_analysis_sub">Sube una foto de terreno y Gemini detecta defectos instantáneamente</span>{% endblock %}
+
+{% block extra_styles %}
+.upload-zone {
+  border: 2px dashed var(--border2); border-radius: 14px;
+  padding: 48px 24px; text-align: center; cursor: pointer;
+  transition: all 0.2s; background: var(--bg3);
+}
+.upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(56,189,248,0.05); }
+.upload-zone input { display: none; }
+.preview-img { max-width: 100%; max-height: 420px; border-radius: 10px;
+               border: 1px solid var(--border2); object-fit: contain; }
+.severity-chip { display:inline-block; padding:3px 10px; border-radius:20px;
+                 font-size:11px; font-weight:700; font-family:'JetBrains Mono',monospace; }
+.sev-critico  { background:rgba(239,68,68,.15);  color:#f87171; }
+.sev-alto     { background:rgba(245,158,11,.15); color:#fbbf24; }
+.sev-medio    { background:rgba(139,92,246,.15); color:#a78bfa; }
+.sev-bajo     { background:rgba(16,185,129,.15); color:#34d399; }
+.defecto-card { background:var(--bg3); border:1px solid var(--border); border-radius:10px;
+                padding:14px 16px; margin-bottom:10px; }
+.score-ring { width:80px; height:80px; position:relative; flex-shrink:0; }
+.score-ring svg { transform: rotate(-90deg); }
+.score-ring .val { position:absolute; inset:0; display:flex; align-items:center;
+                   justify-content:center; font-size:20px; font-weight:700;
+                   font-family:'JetBrains Mono',monospace; }
+.pulse-dot { width:8px;height:8px;border-radius:50%;background:var(--accent);
+             animation:pulse 1.5s infinite; display:inline-block; margin-right:6px; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.3)} }
+{% endblock %}
+
+{% block content %}
+<div style="max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:16px;">
+
+  <!-- Upload + Preview -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+    <div class="card" style="padding:20px;">
+      <div class="card-header" style="margin-bottom:14px;">
+        <span class="card-title" data-i18n="photo_analysis_title">Análisis Visual IA</span>
+        <span style="font-size:11px;color:var(--accent);font-weight:600;">Gemini 2.5 Flash Vision</span>
+      </div>
+
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('foto-input').click()"
+           ondragover="event.preventDefault();this.classList.add('drag')"
+           ondragleave="this.classList.remove('drag')"
+           ondrop="handleDrop(event)">
+        <input type="file" id="foto-input" accept="image/*" onchange="previewFoto(this)">
+        <div id="upload-placeholder">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.5" style="margin-bottom:12px;">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
+          </svg>
+          <div style="font-size:14px;font-weight:600;color:var(--txt1);margin-bottom:6px;" data-i18n="upload_photo_cta">Arrastra una foto o haz clic</div>
+          <div style="font-size:12px;color:var(--txt3);">JPG, PNG, WEBP · Máx 10MB</div>
+          <div style="font-size:11px;color:var(--txt3);margin-top:8px;" data-i18n="upload_photo_examples">Soldaduras · Estructuras · Equipos · Materiales</div>
+        </div>
+        <img id="foto-preview" class="preview-img" style="display:none;">
+      </div>
+
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+        <select id="tipo-inspeccion" class="input" style="flex:1;min-width:160px;font-size:12px;">
+          <option value="soldadura">🔧 Soldadura / Weld</option>
+          <option value="estructura">🏗️ Estructura / Structure</option>
+          <option value="equipo">⚙️ Equipo / Equipment</option>
+          <option value="material">📦 Material / Material</option>
+          <option value="pintura">🎨 Recubrimiento / Coating</option>
+          <option value="general">🔍 Inspección General</option>
+        </select>
+        <select id="norma-ref" class="input" style="flex:1;min-width:140px;font-size:12px;">
+          <option value="ASME">ASME</option>
+          <option value="AWS D1.1">AWS D1.1</option>
+          <option value="API 650">API 650</option>
+          <option value="ISO 9001">ISO 9001</option>
+          <option value="ASTM">ASTM</option>
+          <option value="General">General</option>
+        </select>
+      </div>
+
+      <button id="btn-analizar" class="btn" style="width:100%;margin-top:12px;font-size:13px;justify-content:center;gap:8px;" onclick="analizarFoto()" disabled>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <span data-i18n="btn_analyze_photo">Analizar con IA</span>
+      </button>
+    </div>
+
+    <!-- Result panel -->
+    <div class="card" style="padding:20px;" id="result-panel">
+      <div id="result-empty" style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--txt3);">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7H3a7 7 0 0 1 7-7h1V5.73A2 2 0 0 1 10 4a2 2 0 0 1 2-2z"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+        <div style="font-size:13px;" data-i18n="photo_awaiting">Esperando imagen para analizar…</div>
+      </div>
+      <div id="result-loading" style="display:none;height:100%;flex-direction:column;align-items:center;justify-content:center;gap:16px;">
+        <span class="pulse-dot"></span>
+        <div style="font-size:13px;color:var(--accent);font-weight:600;" data-i18n="photo_analyzing">Gemini analizando imagen…</div>
+        <div style="font-size:11px;color:var(--txt3);" data-i18n="photo_analyzing_sub">Detectando defectos y verificando normativa</div>
+      </div>
+      <div id="result-content" style="display:none;">
+        <div class="card-header" style="margin-bottom:16px;">
+          <span class="card-title" data-i18n="photo_result_title">Resultado del Análisis</span>
+          <button id="btn-exportar" onclick="exportarResultado(this)" style="background:none;border:1px solid var(--border2);color:var(--txt2);padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;" data-i18n="btn_export_result">Exportar</button>
+        </div>
+
+        <!-- Score + Veredicto -->
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px;background:var(--bg3);padding:14px;border-radius:10px;border:1px solid var(--border);">
+          <div class="score-ring">
+            <svg width="80" height="80" viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="32" fill="none" stroke="var(--border2)" stroke-width="7"/>
+              <circle id="score-arc" cx="40" cy="40" r="32" fill="none" stroke="#10b981" stroke-width="7"
+                      stroke-dasharray="201" stroke-dashoffset="201" stroke-linecap="round"
+                      style="transition:stroke-dashoffset 1s ease, stroke 0.5s;"/>
+            </svg>
+            <div class="val" id="score-val" style="color:#10b981;">—</div>
+          </div>
+          <div style="flex:1;">
+            <div id="veredicto-badge" style="margin-bottom:8px;"></div>
+            <div id="veredicto-texto" style="font-size:13px;color:var(--txt2);line-height:1.5;"></div>
+          </div>
+        </div>
+
+        <!-- Defectos detectados -->
+        <div id="defectos-section" style="margin-bottom:14px;"></div>
+
+        <!-- Normativa -->
+        <div id="normativa-section"></div>
+
+        <!-- Acción recomendada -->
+        <div id="accion-section" style="margin-top:12px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.2);border-radius:10px;padding:12px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Historial de análisis de esta sesión -->
+  <div class="card" style="padding:16px;" id="historial-section" style="display:none;">
+    <div class="card-header" style="margin-bottom:12px;">
+      <span class="card-title" data-i18n="photo_history">Análisis de esta sesión</span>
+      <button onclick="limpiarHistorial()" style="background:none;border:none;color:var(--txt3);font-size:11px;cursor:pointer;" data-i18n="btn_clear">Limpiar</button>
+    </div>
+    <div id="historial-lista" style="display:flex;gap:10px;flex-wrap:wrap;"></div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let _fotoBase64 = null;
+let _fotoMime   = null;
+let _historial  = [];
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file) loadFile(file);
+}
+
+function previewFoto(input) {
+  if (input.files && input.files[0]) loadFile(input.files[0]);
+}
+
+function loadFile(file) {
+  if (!file.type.startsWith('image/')) { alert('Solo se aceptan imágenes.'); return; }
+  if (file.size > 10 * 1024 * 1024) { alert('Máx 10MB'); return; }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const dataUrl  = e.target.result;
+    _fotoBase64    = dataUrl.split(',')[1];
+    _fotoMime      = file.type;
+    const prev = document.getElementById('foto-preview');
+    prev.src   = dataUrl;
+    prev.style.display = 'block';
+    document.getElementById('upload-placeholder').style.display = 'none';
+    document.getElementById('btn-analizar').disabled = false;
+    // Reset resultado
+    document.getElementById('result-empty').style.display = 'flex';
+    document.getElementById('result-loading').style.display = 'none';
+    document.getElementById('result-content').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function analizarFoto() {
+  if (!_fotoBase64) return;
+  const tipo  = document.getElementById('tipo-inspeccion').value;
+  const norma = document.getElementById('norma-ref').value;
+  const lang  = localStorage.getItem('sqa_lang') || 'es';
+
+  document.getElementById('result-empty').style.display   = 'none';
+  document.getElementById('result-loading').style.display = 'flex';
+  document.getElementById('result-content').style.display = 'none';
+  document.getElementById('btn-analizar').disabled = true;
+
+  try {
+    const res  = await fetch('/api/foto-analisis', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imagen_b64: _fotoBase64, mime: _fotoMime, tipo, norma, lang })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || res.status);
+    renderResultado(data);
+    _historial.unshift({ thumb: 'data:' + _fotoMime + ';base64,' + _fotoBase64.substring(0,100) + '...', score: data.score, veredicto: data.veredicto, ts: new Date().toLocaleTimeString() });
+    renderHistorial();
+  } catch(e) {
+    document.getElementById('result-loading').style.display = 'none';
+    document.getElementById('result-empty').style.display   = 'flex';
+    document.getElementById('result-empty').innerHTML = `<div style="color:var(--red);font-size:13px;">Error: ${e.message}</div>`;
+  } finally {
+    document.getElementById('btn-analizar').disabled = false;
+  }
+}
+
+function renderResultado(d) {
+  document.getElementById('result-loading').style.display = 'none';
+  document.getElementById('result-content').style.display = 'block';
+
+  // Score ring
+  const score = d.score || 0;
+  const circ  = 2 * Math.PI * 32;
+  const offset = circ - (score / 100) * circ;
+  const arc   = document.getElementById('score-arc');
+  const valEl = document.getElementById('score-val');
+  arc.style.strokeDashoffset = offset;
+  arc.style.stroke = score >= 70 ? '#10b981' : score >= 40 ? '#f59e0b' : '#ef4444';
+  valEl.textContent = score;
+  valEl.style.color = arc.style.stroke;
+
+  // Veredicto
+  const VCOL = { APROBADO: '#10b981', OBSERVADO: '#f59e0b', RECHAZADO: '#ef4444' };
+  const vBadge = document.getElementById('veredicto-badge');
+  vBadge.innerHTML = `<span class="severity-chip" style="background:${VCOL[d.veredicto]||'#64748b'}22;color:${VCOL[d.veredicto]||'#94a3b8'};font-size:13px;padding:4px 14px;">${d.veredicto||'—'}</span>`;
+  document.getElementById('veredicto-texto').textContent = d.resumen || '';
+
+  // Defectos
+  const defSec = document.getElementById('defectos-section');
+  if (d.defectos && d.defectos.length) {
+    defSec.innerHTML = `<div style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:8px;" data-i18n="sec_defects">Defectos Detectados</div>` +
+      d.defectos.map(df => `
+        <div class="defecto-card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div style="font-size:13px;font-weight:600;color:var(--txt1);flex:1;">${df.descripcion}</div>
+            <span class="severity-chip sev-${(df.severidad||'bajo').toLowerCase()}">${(df.severidad||'—').toUpperCase()}</span>
+          </div>
+          ${df.ubicacion ? `<div style="font-size:11px;color:var(--txt3);margin-top:4px;">📍 ${df.ubicacion}</div>` : ''}
+          ${df.normativa ? `<div style="font-size:11px;color:var(--accent);margin-top:3px;">📋 ${df.normativa}</div>` : ''}
+        </div>`).join('');
+  } else {
+    defSec.innerHTML = `<div style="font-size:12px;color:var(--green);background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:8px;padding:10px;">✓ ${_t('no_defects_found')||'No se detectaron defectos visibles.'}</div>`;
+  }
+
+  // Normativa
+  const norSec = document.getElementById('normativa-section');
+  norSec.innerHTML = d.referencias_normativas ? `
+    <div style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px;">Referencias Normativas</div>
+    <div style="font-size:12px;color:var(--txt2);background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;line-height:1.6;">${d.referencias_normativas}</div>` : '';
+
+  // Acción
+  const acSec = document.getElementById('accion-section');
+  acSec.innerHTML = d.accion_recomendada ? `
+    <div style="font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;margin-bottom:6px;">⚡ Acción Recomendada</div>
+    <div style="font-size:13px;color:var(--txt1);line-height:1.5;">${d.accion_recomendada}</div>` : '';
+}
+
+function exportarResultado(btn) {
+  const score    = document.getElementById('score-val').textContent;
+  const veredicto= document.getElementById('veredicto-texto').textContent;
+  const defSec   = document.getElementById('defectos-section');
+  const norSec   = document.getElementById('normativa-section');
+  const acSec    = document.getElementById('accion-section');
+  const lang     = localStorage.getItem('sqa_lang') || 'es';
+  const ahora    = new Date().toLocaleString(lang === 'en' ? 'en-US' : 'es-CL');
+  const titulo   = lang === 'en' ? 'SQA AI-Driven — Visual Analysis Report' : 'SQA AI-Driven — Reporte Análisis Visual';
+  const texto = [
+    titulo,
+    '─'.repeat(50),
+    (lang === 'en' ? 'Score: ' : 'Score: ') + score + '/100',
+    (lang === 'en' ? 'Verdict: ' : 'Veredicto: ') + (document.querySelector('#veredicto-badge span')?.textContent || '—'),
+    '',
+    veredicto,
+    '',
+    defSec?.innerText || '',
+    norSec?.innerText || '',
+    acSec?.innerText  || '',
+    '─'.repeat(50),
+    (lang === 'en' ? 'Generated: ' : 'Generado: ') + ahora,
+  ].filter(Boolean).join('\n');
+
+  navigator.clipboard.writeText(texto).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = '✓ Copiado';
+    btn.style.borderColor = 'var(--green)';
+    btn.style.color = 'var(--green)';
+    setTimeout(() => {
+      btn.textContent = orig;
+      btn.style.borderColor = '';
+      btn.style.color = '';
+    }, 2000);
+  }).catch(() => {
+    // Fallback: abrir ventana de texto
+    const w = window.open('', '_blank');
+    if (w) { w.document.write('<pre>' + texto.replace(/</g,'&lt;') + '</pre>'); w.document.close(); }
+  });
+}
+
+function renderHistorial() {
+  const sec  = document.getElementById('historial-section');
+  const lista = document.getElementById('historial-lista');
+  if (_historial.length) sec.style.display = 'block';
+  lista.innerHTML = _historial.slice(0,8).map((h,i) => `
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;min-width:110px;text-align:center;cursor:pointer;" onclick="">
+      <div style="font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace;color:${h.score>=70?'#10b981':h.score>=40?'#f59e0b':'#ef4444'};">${h.score}</div>
+      <div style="font-size:10px;color:var(--txt3);margin-top:2px;">${h.veredicto||'—'}</div>
+      <div style="font-size:9px;color:var(--txt3);margin-top:2px;">${h.ts}</div>
+    </div>`).join('');
+}
+
+function limpiarHistorial() {
+  _historial = [];
+  document.getElementById('historial-section').style.display = 'none';
+}
+</script>
+{% endblock %}

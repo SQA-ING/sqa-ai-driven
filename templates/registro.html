@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registro — Sistema SQA</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap');
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:#080d14;font-family:'Inter',sans-serif;color:#e2e8f0;min-height:100vh;
+         display:flex;align-items:center;justify-content:center;}
+    .card{background:#0d1420;border:1px solid #1e293b;border-radius:12px;padding:40px;
+          width:440px;max-width:92vw;box-shadow:0 20px 60px rgba(0,0,0,0.4);}
+    .brand{font-size:13px;font-weight:800;color:#fff;text-align:center;margin-bottom:6px;letter-spacing:0.5px;}
+    .brand span{color:#38bdf8;}
+    .sub{font-size:12px;color:#64748b;text-align:center;margin-bottom:28px;}
+    .fg{margin-bottom:16px;}
+    .label{font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;
+           letter-spacing:0.5px;display:block;margin-bottom:6px;}
+    .input{width:100%;background:#111823;border:1px solid #334155;padding:11px 14px;
+           color:#fff;border-radius:6px;font-size:13px;outline:none;transition:border 0.2s;
+           font-family:'Inter',sans-serif;}
+    .input:focus{border-color:#38bdf8;}
+    .input::placeholder{color:#475569;}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+    .phone-row{display:flex;gap:8px;align-items:flex-end;}
+    .phone-prefix{background:#111823;border:1px solid #334155;padding:11px 12px;border-radius:6px;
+                  color:#64748b;font-size:13px;font-family:'JetBrains Mono',monospace;
+                  font-weight:500;white-space:nowrap;width:70px;text-align:center;}
+    .phone-input{flex:1;}
+    .btn{width:100%;padding:13px;background:#0284c7;color:#fff;border:none;border-radius:6px;
+         font-size:13px;font-weight:700;cursor:pointer;text-transform:uppercase;
+         letter-spacing:0.5px;transition:background 0.2s;font-family:'Inter',sans-serif;margin-top:4px;}
+    .btn:hover{background:#0369a1;}
+    .btn:disabled{background:#334155;color:#64748b;cursor:not-allowed;}
+    .err{background:rgba(239,68,68,0.08);color:#f87171;border:1px solid rgba(239,68,68,0.2);
+         padding:10px 14px;border-radius:6px;font-size:12px;margin-bottom:16px;text-align:center;}
+    .link{text-align:center;margin-top:16px;font-size:13px;color:#64748b;}
+    .link a{color:#38bdf8;text-decoration:none;}
+    .link a:hover{text-decoration:underline;}
+    .divider{border:none;border-top:1px solid #1e293b;margin:20px 0;}
+    .note{font-size:11px;color:#475569;margin-top:6px;line-height:1.4;}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">SISTEMA SQA // <span>AI-DRIVEN</span></div>
+    <div class="sub">Crear cuenta de acceso al sistema</div>
+
+    {% if error %}
+    <div class="err">{{ error }}</div>
+    {% endif %}
+
+    <form method="POST" action="/registro">
+      <div class="fg">
+        <label class="label">Nombre completo</label>
+        <input type="text" name="nombre" class="input" placeholder="Juan Pérez" required value="{{ f_nombre or '' }}">
+      </div>
+
+      <div class="fg">
+        <label class="label">Correo electrónico</label>
+        <input type="email" name="correo" class="input" placeholder="inspector@empresa.cl" required value="{{ f_correo or '' }}">
+      </div>
+      <div class="fg">
+        <label class="label">Confirmar correo</label>
+        <input type="email" name="correo_confirm" class="input" placeholder="inspector@empresa.cl" required value="{{ f_correo_confirm or '' }}">
+      </div>
+
+      <hr class="divider">
+
+      <div class="fg">
+        <label class="label">Teléfono / WhatsApp</label>
+        <div class="phone-row">
+          <div class="phone-prefix">+56</div>
+          <input type="tel" name="telefono" class="input phone-input" placeholder="9 8765 4321"
+                 pattern="[0-9 ]{8,12}" required
+                 value="{{ f_telefono or '' }}"
+                 oninput="this.value=this.value.replace(/[^0-9 ]/g,'')">
+        </div>
+        <div class="note">Recibirás alertas de inspección por WhatsApp en este número.</div>
+      </div>
+
+      <hr class="divider">
+
+      <div class="row">
+        <div class="fg">
+          <label class="label">Contraseña</label>
+          <input type="password" name="password" class="input" placeholder="••••••••" required minlength="6">
+        </div>
+        <div class="fg">
+          <label class="label">Confirmar contraseña</label>
+          <input type="password" name="password_confirm" class="input" placeholder="••••••••" required>
+        </div>
+      </div>
+
+      <button type="submit" class="btn">Crear Cuenta</button>
+    </form>
+
+    <div class="link">¿Ya tienes cuenta? <a href="/login">Inicia sesión</a></div>
+  </div>
+</body>
+</html>

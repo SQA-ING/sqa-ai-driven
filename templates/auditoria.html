@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Auditoría{% endblock %}
+{% block page_title %}<span data-i18n="audit_title">Registro de Auditoría</span>{% endblock %}
+{% block page_subtitle %}<span data-i18n="audit_sub">Trazabilidad completa del sistema</span>{% endblock %}
+
+{% block extra_styles %}
+.acc-chip { font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px; font-family:'JetBrains Mono',monospace; }
+.acc-LOGIN,.acc-LOGOUT{background:rgba(56,189,248,0.1);color:#38bdf8;}
+.acc-REGISTRO{background:rgba(16,185,129,0.1);color:#34d399;}
+.acc-INFORME_SUBIDO{background:rgba(139,92,246,0.1);color:#a78bfa;}
+.acc-ALERTA_CERRADA{background:rgba(16,185,129,0.1);color:#34d399;}
+.acc-ROL_ACTUALIZADO,.acc-PERFIL_ACTUALIZADO{background:rgba(245,158,11,0.1);color:#fbbf24;}
+.acc-PROYECTO_CREADO,.acc-PROYECTO_VINCULADO,.acc-PROYECTO_EDITADO{background:rgba(56,189,248,0.1);color:#38bdf8;}
+.acc-INFORME_ELIMINADO,.acc-PROYECTO_ELIMINADO{background:rgba(239,68,68,0.1);color:#f87171;}
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title" data-i18n="audit_table_title">Eventos del Sistema</span>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <select class="input" id="filtro-accion" style="width:190px;padding:6px 10px;font-size:12px;" onchange="cargar()">
+        <option value="" data-i18n="filter_all_actions">Todas las acciones</option>
+        <option value="LOGIN" data-i18n="filter_login">Inicio de sesión</option>
+        <option value="REGISTRO" data-i18n="filter_register">Registro de usuario</option>
+        <option value="INFORME_SUBIDO" data-i18n="filter_report">Informes procesados</option>
+        <option value="ALERTA_CERRADA" data-i18n="filter_alert">Alertas cerradas</option>
+        <option value="ROL_ACTUALIZADO" data-i18n="filter_role">Cambios de rol</option>
+        <option value="PROYECTO_CREADO" data-i18n="filter_project">Proyectos creados</option>
+      </select>
+      <button class="btn btn-ghost btn-sm" onclick="cargar()" title="Refrescar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;">
+          <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th data-i18n="col_action">Acción</th>
+          <th data-i18n="col_user">Usuario</th>
+          <th data-i18n="col_entity">Entidad</th>
+          <th data-i18n="col_detail">Detalle</th>
+          <th data-i18n="col_ip">IP</th>
+          <th data-i18n="col_date">Fecha</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-audit">
+        <tr><td colspan="6" style="text-align:center;padding:30px;color:var(--txt3);">Cargando...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function fmt(iso){
+  if(!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('es-CL') + ' ' + d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+}
+
+async function cargar(){
+  const accion = document.getElementById('filtro-accion')?.value || '';
+  const url = '/api/auditoria?limite=200' + (accion ? `&accion=${accion}` : '');
+  const tb = document.getElementById('tbody-audit');
+  try {
+    const res = await fetch(url);
+    if(res.status === 403 || res.status === 401){
+      tb.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--red);">Sin autorización para ver este registro.</td></tr>';
+      return;
+    }
+    const logs = await res.json();
+    if(!Array.isArray(logs) || !logs.length){
+      tb.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--txt3);">Sin eventos registrados aún.</td></tr>';
+      return;
+    }
+    tb.innerHTML = logs.map(l => {
+      let det = '';
+      try { det = typeof l.detalle === 'object' ? JSON.stringify(l.detalle) : (l.detalle || ''); } catch(e){ det = ''; }
+      return `<tr>
+        <td><span class="acc-chip acc-${l.accion}">${l.accion}</span></td>
+        <td style="font-size:12px;">${l.usuario_correo||'—'}</td>
+        <td class="muted" style="font-size:12px;">${l.entidad||'—'}${l.entidad_id?' #'+l.entidad_id:''}</td>
+        <td class="muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;" title="${det.replace(/"/g,"'")}">${det.substring(0,60)||'—'}</td>
+        <td class="muted" style="font-family:monospace;font-size:11px;">${l.ip||'—'}</td>
+        <td class="muted" style="font-size:11px;white-space:nowrap;">${fmt(l.timestamp_local||l.timestamp)}</td>
+      </tr>`;
+    }).join('');
+  } catch(e) {
+    tb.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--red);">Error al cargar: ' + e.message + '</td></tr>';
+  }
+}
+document.addEventListener('DOMContentLoaded', cargar);
+</script>
+{% endblock %}

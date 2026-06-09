@@ -1,0 +1,1440 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Centro de Control{% endblock %}
+{% block page_subtitle %}Inspecciones OC en tiempo real{% endblock %}
+
+{% block topbar_actions %}
+<select class="filter-input" id="filtro-proyecto" style="width:160px;padding:6px 10px;font-size:11px;display:none;"
+        onchange="cambiarProyecto()">
+  <option value="">Todos los proyectos</option>
+</select>
+<button class="btn btn-primary btn-sm" onclick="document.getElementById('upload-modal').classList.add('open')" style="display:flex;align-items:center;gap:6px;">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+  <span data-i18n="btn_upload">Subir PDFs</span>
+</button>
+<a href="#" onclick="this.href='/api/reporte/descargar?lang='+(localStorage.getItem('sqa_lang')||'es')" class="btn btn-success btn-sm" style="text-decoration:none;display:flex;align-items:center;gap:6px;">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+  Reporte PDF
+</a>
+{% endblock %}
+
+{% block extra_styles %}
+/* KPIs */
+.kpi-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:16px; }
+.kpi { background:var(--bg3); border:1px solid var(--border); border-radius:10px;
+       padding:16px 18px; position:relative; overflow:hidden;
+       transition: border-color 0.2s, box-shadow 0.2s; }
+.kpi:hover { border-color: var(--border2); box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+.kpi::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; border-radius:3px 0 0 3px; }
+.kpi.blue::before   { background:var(--accent); }
+.kpi.green::before  { background:var(--green); }
+.kpi.red::before    { background:var(--red); }
+.kpi.yellow::before { background:var(--yellow); }
+.kpi.purple::before { background:#a78bfa; }
+.kpi-icon-wrap { width:30px; height:30px; border-radius:7px; display:flex; align-items:center; justify-content:center; margin-bottom:10px; }
+.blue-i   { background:rgba(56,189,248,0.1);  color:var(--accent); }
+.green-i  { background:rgba(16,185,129,0.1);  color:var(--green); }
+.red-i    { background:rgba(239,68,68,0.1);   color:var(--red); }
+.yellow-i { background:rgba(245,158,11,0.1);  color:var(--yellow); }
+.purple-i { background:rgba(167,139,250,0.1); color:#a78bfa; }
+.kpi-lbl { font-size:10px; font-weight:700; color:var(--txt3); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px; }
+.kpi-val { font-size:28px; font-weight:700; font-family:'JetBrains Mono',monospace; line-height:1; }
+.kpi.blue .kpi-val{color:var(--accent)} .kpi.green .kpi-val{color:var(--green)}
+.kpi.red .kpi-val{color:var(--red)} .kpi.yellow .kpi-val{color:var(--yellow)}
+.kpi.purple .kpi-val{color:#a78bfa}
+.kpi-sub { font-size:10px; color:var(--txt3); margin-top:4px; }
+
+/* Tabs */
+.main-tabs { display:flex; gap:0; border-bottom:1px solid var(--border); margin-bottom:16px; }
+.mt-btn { padding:10px 16px; font-size:12px; font-weight:600; color:var(--txt3);
+          cursor:pointer; border-bottom:2px solid transparent; transition:all 0.15s;
+          background:none; border-top:none; border-left:none; border-right:none;
+          font-family:'Inter',sans-serif; display:flex; align-items:center; gap:7px; }
+.mt-btn svg { opacity: 0.6; transition: opacity 0.15s; }
+.mt-btn:hover { color:var(--txt2); }
+.mt-btn:hover svg { opacity: 0.9; }
+.mt-btn.active { color:var(--accent); border-bottom-color:var(--accent); }
+.mt-btn.active svg { opacity: 1; color: var(--accent); }
+.mt-badge { background:var(--red); color:#fff; font-size:9px; font-weight:700;
+            padding:1px 5px; border-radius:8px; font-family:'JetBrains Mono',monospace; }
+.mt-pane { display:none; }
+.mt-pane.active { display:block; }
+
+/* Informes table — MAIN ELEMENT */
+.informes-header { display:flex; justify-content:space-between; align-items:center;
+                   margin-bottom:12px; flex-wrap:wrap; gap:10px; }
+.informes-filters { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.filter-input { background:var(--bg3); border:1px solid var(--border2); color:#fff;
+                padding:7px 12px; border-radius:6px; font-size:12px; outline:none;
+                font-family:'Inter',sans-serif; transition:border 0.2s; }
+.filter-input:focus { border-color:var(--accent); }
+.filter-input::placeholder { color:var(--txt3); }
+
+.inf-table { width:100%; border-collapse:separate; border-spacing:0; font-size:12px; }
+.inf-table thead th { padding:10px 12px; text-align:left; font-size:10px; font-weight:700;
+                      color:var(--txt3); text-transform:uppercase; letter-spacing:0.4px;
+                      border-bottom:1px solid var(--border); white-space:nowrap;
+                      position:sticky; top:0; background:var(--bg3); z-index:1; }
+.inf-table tbody tr { border-bottom:1px solid rgba(30,41,59,0.3); transition:background 0.1s; cursor:pointer; }
+.inf-table tbody tr:hover { background:rgba(56,189,248,0.03); }
+.inf-table td { padding:12px 12px; vertical-align:middle; }
+.inf-table td.mono { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--accent); font-weight:600; }
+.inf-table td.muted { color:var(--txt3); font-size:11px; }
+
+/* Status chips */
+.st { font-size:10px; font-weight:700; padding:3px 8px; border-radius:10px; white-space:nowrap; }
+.st-ok  { background:rgba(16,185,129,0.12); color:#34d399; }
+.st-err { background:rgba(239,68,68,0.12); color:#f87171; }
+.st-wrn { background:rgba(245,158,11,0.12); color:#fbbf24; }
+.st-rev { background:rgba(56,189,248,0.10); color:#7dd3fc; }
+
+.flag { font-size:9px; padding:2px 5px; border-radius:3px; font-weight:700; letter-spacing:0.3px; margin-right:2px; }
+.flag-ncr{background:rgba(239,68,68,0.12);color:#f87171}
+.flag-stop{background:rgba(239,68,68,0.20);color:#fca5a5}
+.flag-gantt{background:rgba(245,158,11,0.12);color:#fbbf24}
+.flag-punch{background:rgba(139,92,246,0.12);color:#c4b5fd}
+
+/* Confianza bar */
+.conf-bar { display:inline-flex; align-items:center; gap:5px; }
+.conf-track { width:40px; height:4px; background:var(--border); border-radius:2px; overflow:hidden; }
+.conf-fill { height:100%; border-radius:2px; }
+.conf-num { font-size:11px; font-family:'JetBrains Mono',monospace; font-weight:600; }
+
+/* Actions */
+.act-btn { background:none; border:1px solid var(--border); color:var(--txt3); width:28px; height:28px;
+           border-radius:6px; cursor:pointer; font-size:13px; transition:all 0.15s;
+           display:inline-flex; align-items:center; justify-content:center; }
+.act-btn:hover { background:var(--bg3); color:#fff; border-color:var(--border2); }
+.act-btn.danger:hover { color:#f87171; border-color:rgba(239,68,68,0.3); }
+
+/* Centro de Agentes IA */
+.agent-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+.agent-stat { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:14px 16px; }
+.agent-stat .v { font-size:22px; font-weight:700; font-family:'JetBrains Mono',monospace; }
+.agent-stat .l { font-size:11px; color:var(--txt3); text-transform:uppercase; letter-spacing:0.5px; margin-top:3px; }
+.decision-list { display:flex; flex-direction:column; gap:8px; max-height:calc(100vh - 420px); overflow-y:auto; }
+.decision-item { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:14px 16px;
+                 display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:start; }
+.decision-item:hover { border-color:var(--border2); }
+.dec-badge { width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center;
+             font-size:16px; flex-shrink:0; }
+.dec-badge.sqs      { background:rgba(16,185,129,0.12); }
+.dec-badge.activador{ background:rgba(245,158,11,0.12); }
+.dec-badge.orq      { background:rgba(56,189,248,0.12); }
+.dec-info { min-width:0; }
+.dec-top { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+.dec-agente { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; }
+.dec-agente.sqs       { color:#34d399; }
+.dec-agente.activador { color:#fbbf24; }
+.dec-accion { font-size:12px; color:var(--txt2); }
+.dec-detalle { font-size:11px; color:var(--txt3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dec-meta { text-align:right; flex-shrink:0; }
+.dec-conf { font-size:12px; font-weight:700; font-family:'JetBrains Mono',monospace; }
+.dec-time { font-size:10px; color:var(--txt3); margin-top:2px; }
+.dec-tokens { font-size:10px; color:var(--txt3); }
+.norma-tag { display:inline-block; background:rgba(56,189,248,0.08); color:var(--accent);
+             border:1px solid rgba(56,189,248,0.2); border-radius:4px; padding:1px 6px;
+             font-size:10px; font-family:'JetBrains Mono',monospace; margin:2px 2px 0 0; }
+.agent-filter { display:flex; gap:8px; margin-bottom:12px; }
+.agent-filter-btn { padding:5px 12px; border-radius:6px; border:1px solid var(--border2);
+                    background:transparent; color:var(--txt2); font-size:11px; font-weight:600;
+                    cursor:pointer; font-family:'Inter',sans-serif; transition:all 0.15s; }
+.agent-filter-btn.active { background:rgba(56,189,248,0.08); color:var(--accent); border-color:var(--accent); }
+
+/* Alertas panel */
+.alertas-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.alerta-card { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:14px 16px;
+               transition:border-color 0.15s; }
+.alerta-card:hover { border-color:var(--border2); }
+.al-oc { font-size:12px; font-weight:700; font-family:'JetBrains Mono',monospace; color:var(--accent); margin-bottom:4px; }
+.al-tipo { display:inline-block; font-size:9px; font-weight:700; padding:2px 6px;
+           border-radius:3px; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.3px; }
+.al-tipo.crit { background:rgba(239,68,68,0.12); color:#f87171; }
+.al-tipo.warn { background:rgba(245,158,11,0.12); color:#fbbf24; }
+.al-tipo.info { background:rgba(56,189,248,0.10); color:#7dd3fc; }
+.al-msg { font-size:12px; color:var(--txt2); line-height:1.4; margin-bottom:6px; }
+.al-meta { font-size:11px; color:var(--txt3); }
+
+/* Proveedores */
+.score-bar { width:50px; height:5px; background:var(--border); border-radius:3px; overflow:hidden; display:inline-block; vertical-align:middle; margin-right:5px; }
+.score-fill { height:100%; border-radius:3px; }
+.score-num { font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; }
+.score-high{color:var(--green)} .score-mid{color:var(--yellow)} .score-low{color:var(--red)}
+.rank-badge { width:20px; height:20px; border-radius:50%; display:inline-flex; align-items:center;
+              justify-content:center; font-size:10px; font-weight:700; font-family:'JetBrains Mono',monospace; }
+.rank-1{background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.3)}
+.rank-2{background:rgba(148,163,184,0.12);color:#94a3b8;border:1px solid rgba(148,163,184,0.2)}
+.rank-3{background:rgba(180,83,9,0.12);color:#d97706;border:1px solid rgba(180,83,9,0.2)}
+.rank-n{background:var(--bg3);color:var(--txt3);border:1px solid var(--border)}
+
+/* Modal */
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:500;
+                 display:none; align-items:center; justify-content:center; }
+.modal-overlay.open { display:flex; }
+.modal { background:var(--bg2); border:1px solid var(--border2); border-radius:12px;
+         width:700px; max-width:95vw; max-height:88vh; overflow-y:auto;
+         box-shadow:0 24px 80px rgba(0,0,0,0.6); }
+.modal-header { padding:18px 24px; border-bottom:1px solid var(--border);
+                display:flex; justify-content:space-between; align-items:center;
+                position:sticky; top:0; background:var(--bg2); z-index:1; }
+.modal-header h3 { font-size:14px; font-weight:700; color:#fff; }
+.modal-close { background:none; border:none; color:var(--txt3); font-size:20px; cursor:pointer; line-height:1; }
+.modal-close:hover { color:var(--red); }
+.modal-body { padding:0; }
+/* Modal hero banner */
+.det-hero { padding:18px 24px; background:linear-gradient(135deg,rgba(2,132,199,0.08),rgba(139,92,246,0.05)); border-bottom:1px solid var(--border); }
+.det-hero-top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+.det-oc-big { font-family:'JetBrains Mono',monospace; font-size:20px; font-weight:700; color:var(--accent); letter-spacing:0.5px; }
+.det-proveedor { font-size:13px; color:var(--txt2); margin-top:4px; font-weight:500; }
+.det-meta-row { display:flex; gap:16px; margin-top:12px; flex-wrap:wrap; }
+.det-meta-item { font-size:11px; color:var(--txt3); display:flex; flex-direction:column; gap:2px; }
+.det-meta-item strong { font-size:12px; color:var(--txt2); font-weight:600; }
+/* Modal body sections */
+.det-section { padding:16px 24px; border-bottom:1px solid rgba(30,41,59,0.7); }
+.det-section:last-child { border-bottom:none; }
+.det-section-title { font-size:10px; font-weight:700; color:var(--txt3); text-transform:uppercase; letter-spacing:0.6px; margin-bottom:10px; }
+.det-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.det-field { background:var(--bg3); border:1px solid var(--border); border-radius:7px; padding:10px 12px; }
+.det-field .det-lbl { font-size:10px; font-weight:700; color:var(--txt3); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:3px; }
+.det-field .det-val { font-size:13px; color:#fff; font-weight:500; }
+.det-full { grid-column:1/-1; }
+.det-conclusion { background:var(--bg); border:1px solid var(--border); border-radius:7px; border-left:3px solid var(--accent2);
+                  padding:14px 16px; font-size:12px; color:var(--txt2); line-height:1.7;
+                  max-height:160px; overflow-y:auto; white-space:pre-wrap; }
+.det-defecto-item { background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.15); border-radius:6px;
+                    padding:8px 12px; font-size:12px; color:var(--txt2); margin-bottom:6px; line-height:1.5; }
+.det-ncr-chip { display:inline-block; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.25);
+                color:#f87171; font-size:11px; font-family:'JetBrains Mono',monospace; font-weight:700;
+                padding:3px 10px; border-radius:5px; margin:2px; }
+.det-hr { border:none; border-top:1px solid var(--border); margin:4px 0; grid-column:1/-1; }
+.modal-actions { display:flex; gap:10px; flex-wrap:wrap; padding:16px 24px;
+                 border-top:1px solid var(--border); background:var(--bg2);
+                 position:sticky; bottom:0; z-index:1; }
+.sel-estado { background:var(--bg3); border:1px solid var(--border2); color:#fff;
+              padding:8px 12px; border-radius:6px; font-size:12px; outline:none; }
+.nota-input { background:var(--bg3); border:1px solid var(--border2); color:#fff;
+              padding:8px 12px; border-radius:6px; font-size:12px; outline:none;
+              flex:1; min-width:140px; }
+.nota-input::placeholder { color:var(--txt3); }
+
+@media(max-width:1100px) { .kpi-grid{grid-template-columns:repeat(3,1fr)} .alertas-grid{grid-template-columns:1fr} }
+@media(max-width:600px) { .kpi-grid{grid-template-columns:repeat(2,1fr)} .det-grid{grid-template-columns:1fr} }
+.quick-dash-btn { padding:4px 10px;border-radius:5px;border:1px solid var(--border2);background:var(--bg3);color:var(--txt2);font-size:11px;cursor:pointer;transition:all .15s; }
+.quick-dash-btn:hover { border-color:var(--accent);color:var(--accent); }
+{% endblock %}
+
+{% block content %}
+
+<!-- Banner sugerencias IA -->
+<div id="ai-banner" style="display:none;align-items:center;justify-content:space-between;gap:12px;
+     background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.18);border-radius:8px;
+     padding:10px 16px;margin-bottom:14px;flex-wrap:wrap;"></div>
+
+<!-- Barra de acciones ejecutivas -->
+<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center;">
+  <span style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-right:4px;">Acciones IA</span>
+  <button onclick="abrirDashboardChat()" style="display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:6px;border:1px solid var(--border2);background:var(--bg3);color:var(--txt1);font-size:12px;font-weight:600;cursor:pointer;" title="Pregunta al IA sobre los datos">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chatea con nuestra IA
+  </button>
+  <button onclick="abrirRiskScore()" style="display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:6px;border:1px solid var(--border2);background:var(--bg3);color:var(--txt1);font-size:12px;font-weight:600;cursor:pointer;">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Risk Score
+  </button>
+  <a id="btn-exec-report" href="/api/reporte-ejecutivo?periodo=30" target="_blank" onclick="this.href='/api/reporte-ejecutivo?periodo=30&lang='+(localStorage.getItem('sqa_lang')||'es')" style="display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:6px;border:1px solid rgba(56,189,248,.25);background:rgba(56,189,248,.06);color:var(--accent);font-size:12px;font-weight:600;text-decoration:none;">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span data-i18n="btn_report">Reporte Ejecutivo PDF</span>
+  </a>
+  <button id="btn-demo" onclick="cargarDemoData()" style="display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:6px;border:1px solid rgba(167,139,250,.3);background:rgba(167,139,250,.06);color:#a78bfa;font-size:12px;font-weight:600;cursor:pointer;">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+    <span data-i18n="demo_load">Cargar Demo</span>
+  </button>
+</div>
+
+<!-- Modal Dashboard Chat -->
+<div id="modal-dash-chat" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;align-items:center;justify-content:center;">
+  <div style="background:var(--bg2);border:1px solid var(--border2);border-radius:14px;width:min(520px,95vw);padding:24px;display:flex;flex-direction:column;gap:12px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-weight:700;font-size:15px;">Chatea con nuestra IA</span>
+      <button onclick="cerrarDashboardChat()" style="background:none;border:none;color:var(--txt2);font-size:18px;cursor:pointer;">✕</button>
+    </div>
+    <div id="dash-chat-msgs" style="min-height:80px;max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;font-size:13px;"></div>
+    <div style="display:flex;gap:8px;">
+      <input id="dash-chat-input" placeholder="ej: ¿Cuántos rechazos tuvo Aceros del Pacífico?"
+             style="flex:1;padding:9px 12px;border-radius:7px;border:1px solid var(--border2);background:var(--bg3);color:var(--txt1);font-size:13px;"
+             onkeydown="if(event.key==='Enter')enviarDashChat()"/>
+      <button onclick="enviarDashChat()" style="padding:9px 16px;border-radius:7px;background:var(--accent2);color:#fff;border:none;font-weight:700;cursor:pointer;font-size:13px;">→</button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+      <button onclick="quickDashChat('¿Cuál es la tasa de aprobación actual?')" class="quick-dash-btn">Tasa aprobación</button>
+      <button onclick="quickDashChat('¿Qué proveedor tiene más rechazos?')" class="quick-dash-btn">Peor proveedor</button>
+      <button onclick="quickDashChat('¿Cuál es el defecto más frecuente?')" class="quick-dash-btn">Defecto frecuente</button>
+      <button onclick="quickDashChat('¿Cómo está el score IA promedio?')" class="quick-dash-btn">Score promedio</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Risk Score -->
+<div id="modal-risk" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;align-items:center;justify-content:center;">
+  <div style="background:var(--bg2);border:1px solid var(--border2);border-radius:14px;width:min(680px,95vw);max-height:85vh;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:14px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-weight:700;font-size:15px;"> Risk Score por Proveedor</span>
+      <button onclick="cerrarRiskScore()" style="background:none;border:none;color:var(--txt2);font-size:18px;cursor:pointer;">✕</button>
+    </div>
+    <div id="risk-score-content" style="font-size:13px;">
+      <div style="color:var(--txt3);text-align:center;padding:20px;">Cargando…</div>
+    </div>
+  </div>
+</div>
+
+<!-- KPIs -->
+<div class="kpi-grid">
+  <div class="kpi blue">
+    <div class="kpi-icon-wrap blue-i">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+    </div>
+    <div class="kpi-lbl" data-i18n="kpi_total">Total procesados</div>
+    <div class="kpi-val" id="kpi-total">—</div>
+    <div class="kpi-sub">informes en sistema</div>
+  </div>
+  <div class="kpi green">
+    <div class="kpi-icon-wrap green-i">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <div class="kpi-lbl" data-i18n="kpi_approved">Aprobados</div>
+    <div class="kpi-val" id="kpi-aprobados">—</div>
+    <div class="kpi-sub">sin observaciones</div>
+  </div>
+  <div class="kpi red">
+    <div class="kpi-icon-wrap red-i">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    </div>
+    <div class="kpi-lbl" data-i18n="kpi_rejected">Rechazados</div>
+    <div class="kpi-val" id="kpi-rechazados">—</div>
+    <div class="kpi-sub">requieren acción</div>
+  </div>
+  <div class="kpi yellow">
+    <div class="kpi-icon-wrap yellow-i">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </div>
+    <div class="kpi-lbl" data-i18n="kpi_alerts">Alertas abiertas</div>
+    <div class="kpi-val" id="kpi-alertas">—</div>
+    <div class="kpi-sub">pendientes de cierre</div>
+  </div>
+  <div class="kpi purple">
+    <div class="kpi-icon-wrap purple-i">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </div>
+    <div class="kpi-lbl" data-i18n="kpi_ncr">Con NCR</div>
+    <div class="kpi-val" id="kpi-ncr">—</div>
+    <div class="kpi-sub">no conformidades</div>
+  </div>
+</div>
+
+<!-- ── Charts Row ───────────────────────────────────────────────────── -->
+<div id="charts-row" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
+  <div class="card" style="padding:16px;">
+    <div style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;" data-i18n="chart_trend">Tendencia 30 días</div>
+    <canvas id="chart-tendencia" height="120"></canvas>
+  </div>
+  <div class="card" style="padding:16px;">
+    <div style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;" data-i18n="chart_status">Distribución de Estados</div>
+    <canvas id="chart-donut" height="120"></canvas>
+  </div>
+  <div class="card" style="padding:16px;">
+    <div style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;" data-i18n="chart_defects">Top Defectos Detectados</div>
+    <canvas id="chart-defectos" height="120"></canvas>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="main-tabs">
+  <button class="mt-btn active" onclick="mt('informes',this)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    <span data-i18n="tab_reports">Informes</span> <span class="mt-badge" id="tb-inf">0</span>
+  </button>
+  <button class="mt-btn" onclick="mt('alertas',this)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+    <span data-i18n="tab_alerts">Alertas</span> <span class="mt-badge" id="tb-al">0</span>
+  </button>
+  <button class="mt-btn" onclick="mt('proveedores',this)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+    <span data-i18n="tab_suppliers">Proveedores</span>
+  </button>
+  <button class="mt-btn" onclick="mt('agentes',this)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1"/></svg>
+    <span data-i18n="tab_agents">Agentes IA</span>
+  </button>
+</div>
+
+<!-- TAB: Informes (PRINCIPAL) -->
+<div class="mt-pane active" id="p-informes">
+  <div class="informes-header">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--txt3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <span style="font-size:13px;font-weight:600;color:var(--txt2);">Todos los informes de inspección procesados</span>
+    </div>
+    <div class="informes-filters">
+      <input type="text" class="filter-input" id="buscar" placeholder="Buscar OC o proveedor..." style="width:180px;" oninput="filtrar()">
+      <select class="filter-input" id="filtro-estado" style="width:130px;" onchange="filtrar()">
+        <option value="">Todos</option>
+        <option value="aprobado" data-i18n="state_approved">Aprobados</option>
+        <option value="rechazado" data-i18n="state_rejected">Rechazados</option>
+        <option value="en_espera" data-i18n="state_pending">En espera</option>
+        <option value="revision_manual">Revisión</option>
+      </select>
+    </div>
+  </div>
+  <div class="card" style="overflow:hidden;">
+    <div style="overflow-x:auto; max-height:calc(100vh - 340px); overflow-y:auto;">
+      <table class="inf-table">
+        <thead>
+          <tr><th>ID</th><th data-i18n="col_oc">OC</th><th data-i18n="col_supplier">Proveedor</th><th data-i18n="col_inspector">Inspector</th><th data-i18n="col_project">Proyecto</th><th data-i18n="col_uploaded_by">Subido por</th><th data-i18n="col_state">Estado</th>
+              <th data-i18n="col_alerts">Alertas</th><th data-i18n="col_confidence">Confianza</th><th data-i18n="col_date">Fecha</th><th>PDF</th><th style="text-align:right;" data-i18n="col_actions">Acciones</th></tr>
+        </thead>
+        <tbody id="tbody-main"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: Alertas -->
+<div class="mt-pane" id="p-alertas">
+  <div class="alertas-grid" id="alertas-grid">
+    <div style="grid-column:1/-1;padding:30px;text-align:center;color:var(--txt3);">Cargando...</div>
+  </div>
+</div>
+
+<!-- TAB: Agentes IA -->
+<div class="mt-pane" id="p-agentes">
+  <div class="agent-stats" id="agent-stats">
+    <div class="agent-stat"><div class="v" style="color:var(--accent);" id="as-total">—</div><div class="l">Decisiones totales</div></div>
+    <div class="agent-stat"><div class="v" style="color:#34d399;" id="as-sqs">—</div><div class="l">Agente SQS</div></div>
+    <div class="agent-stat"><div class="v" style="color:#fbbf24;" id="as-act">—</div><div class="l">Agente Activador</div></div>
+    <div class="agent-stat"><div class="v" style="color:var(--accent);" id="as-tokens">—</div><div class="l">Tokens usados</div></div>
+  </div>
+  <div class="agent-filter">
+    <button class="agent-filter-btn active" onclick="filtrarAgente('todos',this)">Todos</button>
+    <button class="agent-filter-btn" onclick="filtrarAgente('SQS',this)">SQS</button>
+    <button class="agent-filter-btn" onclick="filtrarAgente('ACTIVADOR',this)">Activador</button>
+  </div>
+  <div class="card" style="overflow:hidden;">
+    <div class="decision-list" id="decision-list">
+      <div style="padding:30px;text-align:center;color:var(--txt3);">Cargando decisiones de agentes...</div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: Proveedores -->
+<div class="mt-pane" id="p-proveedores">
+  <div class="card">
+    <div style="overflow-x:auto;">
+      <table class="inf-table">
+        <thead>
+          <tr><th>#</th><th data-i18n="col_sup_name">Proveedor</th><th data-i18n="col_sup_score">Score</th><th data-i18n="col_sup_inspections">Informes</th><th data-i18n="col_sup_approved">Aprobados</th>
+              <th data-i18n="col_sup_rejected">Rechazados</th><th data-i18n="col_sup_ncr">NCRs</th><th>Retrasos</th><th>Tasa</th></tr>
+        </thead>
+        <tbody id="tbody-prov"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+
+<!-- Upload modal -->
+<div class="modal-overlay" id="upload-modal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="width:480px;">
+    <div class="modal-header">
+      <h3>Subir informes PDF</h3>
+      <button class="modal-close" onclick="document.getElementById('upload-modal').classList.remove('open')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fg" style="margin-bottom:12px;">
+        <label class="label">OC (opcional)</label>
+        <input type="text" class="input" id="up-oc" placeholder="Ej: OC-4500123">
+      </div>
+      <div class="fg" style="margin-bottom:12px;">
+        <label class="label">Proveedor (opcional)</label>
+        <input type="text" class="input" id="up-prov" placeholder="Ej: Aceros Central">
+      </div>
+      <div style="border:2px dashed var(--border2);border-radius:8px;padding:24px;text-align:center;
+                  position:relative;cursor:pointer;margin-bottom:14px;transition:border-color 0.2s;"
+           id="up-dz" onclick="document.getElementById('up-files').click()">
+        <input type="file" id="up-files" accept=".pdf" multiple style="display:none"
+               onchange="upFilesSel(this)">
+        <div id="up-label" style="color:var(--txt3);font-size:13px;">
+          Haz clic o arrastra <strong style="color:var(--accent)">uno o más PDFs</strong> aquí
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" id="up-btn" onclick="upEnviar()">Subir y procesar</button>
+      <div id="up-msg" style="font-size:12px;font-weight:600;padding:8px;border-radius:6px;margin-top:10px;display:none;text-align:center;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal detalle -->
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)cerrarModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Detalle</h3>
+      <button class="modal-close" onclick="cerrarModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let _todos = [], _rolActual = '';
+
+// ── NCR Lifecycle helpers ────────────────────────────────────────────────
+const NCR_ESTADOS = ['abierta','reconocida','en_proceso','cerrada'];
+const NCR_ESTADO_COLORS = { abierta:'#ef4444', reconocida:'#f59e0b', en_proceso:'#38bdf8', cerrada:'#10b981' };
+const NCR_ESTADO_ES = { abierta:'Abierta', reconocida:'Reconocida', en_proceso:'En proceso', cerrada:'Cerrada' };
+const NCR_ESTADO_EN = { abierta:'Open', reconocida:'Acknowledged', en_proceso:'In Progress', cerrada:'Closed' };
+
+function ncrEstadoColor(e) { return NCR_ESTADO_COLORS[e||'abierta'] || '#ef4444'; }
+function ncrEstadoLabel(e) {
+  const lang = localStorage.getItem('sqa_lang')||'es';
+  return (lang==='en' ? NCR_ESTADO_EN : NCR_ESTADO_ES)[e||'abierta'] || e || 'Abierta';
+}
+
+async function cambiarEstadoNcr(id, estadoActual) {
+  const idx  = NCR_ESTADOS.indexOf(estadoActual);
+  const opts = NCR_ESTADOS.map((e,i) => `<option value="${e}" ${e===estadoActual?'selected':''}>${ncrEstadoLabel(e)}</option>`).join('');
+  const sel  = document.createElement('select');
+  sel.innerHTML = opts;
+  sel.className  = 'input';
+  sel.style.cssText = 'font-size:12px;padding:6px 10px;margin-top:8px;width:100%;';
+
+  const lang = localStorage.getItem('sqa_lang')||'es';
+  const title = lang==='en' ? 'Update NCR Status' : 'Actualizar Estado NCR';
+  const ok    = lang==='en' ? 'Save' : 'Guardar';
+
+  const mo = document.createElement('div');
+  mo.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center;';
+  mo.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:24px;min-width:320px;max-width:90vw;">
+    <div style="font-weight:700;font-size:15px;margin-bottom:12px;">${title}</div>
+    <div id="ncr-sel-wrap"></div>
+    <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end;">
+      <button onclick="this.closest('[style*=fixed]').remove()" style="background:none;border:1px solid var(--border2);color:var(--txt2);padding:6px 14px;border-radius:7px;cursor:pointer;" data-i18n="cancel">Cancelar</button>
+      <button id="ncr-save-btn" style="background:var(--accent);color:#000;border:none;padding:6px 16px;border-radius:7px;font-weight:700;cursor:pointer;">${ok}</button>
+    </div>
+  </div>`;
+  mo.querySelector('#ncr-sel-wrap').appendChild(sel);
+  mo.querySelector('#ncr-save-btn').onclick = async () => {
+    const nuevo = sel.value;
+    const res = await fetch(\`/api/ncr/estado/\${id}\`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({estado: nuevo})
+    });
+    const d = await res.json();
+    if (d.ok) { mo.remove(); cargarInformes(); }
+    else alert(d.error || 'Error');
+  };
+  document.body.appendChild(mo);
+}
+
+function mt(id, el) {
+  document.querySelectorAll('.mt-pane').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.mt-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('p-'+id)?.classList.add('active');
+  el.classList.add('active');
+  if(id==='agentes') cargarAgentes();
+}
+
+function chip(e) {
+  const m={get aprobado(){ return '<span class="st st-ok">✓ '+_t('state_approved')+'</span>'; },get rechazado(){ return '<span class="st st-err">✕ '+_t('state_rejected')+'</span>'; },get en_espera(){ return '<span class="st st-wrn">'+_t('state_pending')+'</span>'; },get revision_manual(){ return '<span class="st st-rev">'+_t('state_review')+'</span>'; }};
+  return m[e]||`<span class="st">${e||'—'}</span>`;
+}
+function flags(i) {
+  const f=[];
+  if(i.alerta_ncr)f.push('<span class="flag flag-ncr">NCR</span>');
+  if(i.alerta_oc_detenida)f.push('<span class="flag flag-stop">DET</span>');
+  if(i.alerta_retraso_gantt)f.push('<span class="flag flag-gantt">RET</span>');
+  if(i.alerta_punch_list)f.push('<span class="flag flag-punch">PCH</span>');
+  return f.length?f.join(''):'<span style="color:var(--txt3);font-size:11px;">—</span>';
+}
+function fmtF(iso) {
+  if(!iso)return'—'; const d=new Date(iso);
+  return d.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit',year:'2-digit'})+' '+d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+}
+function confBar(v) {
+  if(!v) return '<span class="muted">—</span>';
+  const pct = (v*100).toFixed(0);
+  const col = pct>=80?'var(--green)':pct>=50?'var(--yellow)':'var(--red)';
+  const cls = pct>=80?'score-high':pct>=50?'score-mid':'score-low';
+  return `<div class="conf-bar"><div class="conf-track"><div class="conf-fill" style="width:${pct}%;background:${col}"></div></div><span class="conf-num ${cls}">${pct}%</span></div>`;
+}
+
+// ── Cargar datos ────────────────────────────────────────────────────────────
+async function cargarResumen() {
+  const r=await fetch('/api/dashboard/resumen?'+_pf()).then(r=>r.json());
+  document.getElementById('kpi-total').textContent=r.total??'0';
+  document.getElementById('kpi-aprobados').textContent=r.aprobados??'0';
+  document.getElementById('kpi-rechazados').textContent=r.rechazados??'0';
+  document.getElementById('kpi-alertas').textContent=r.alertas_abiertas??'0';
+  document.getElementById('kpi-ncr').textContent=r.informes_con_ncr??'0';
+  const nb=document.getElementById('nb-alertas');
+  if(nb&&r.alertas_abiertas>0){nb.textContent=r.alertas_abiertas;nb.classList.remove('hidden');}
+}
+
+async function cargarInformes() {
+  const tbody = document.getElementById('tbody-main');
+  try {
+    tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:24px;color:var(--txt3);">
+      <span style="display:inline-block;width:14px;height:14px;border:2px solid var(--border2);
+        border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;
+        margin-right:8px;vertical-align:middle;"></span>Cargando informes…</td></tr>`;
+    const res = await fetch('/api/dashboard/informes_recientes?limite=100'+_pf());
+    if (!res.ok) {
+      const txt = await res.text();
+      tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--red);font-size:12px;">
+        HTTP ${res.status} — <button onclick="cargarInformes()" style="color:var(--accent);background:none;border:none;cursor:pointer;">🔄 Reintentar</button>
+      </td></tr>`;
+      console.error('informes_recientes HTTP error:', res.status, txt.substring(0,200));
+      return;
+    }
+    const inf = await res.json();
+    if (!Array.isArray(inf)) {
+      tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--red);font-size:12px;">
+        Error: ${inf.error||'respuesta inesperada'} —
+        <button onclick="cargarInformes()" style="color:var(--accent);background:none;border:none;cursor:pointer;">🔄 Reintentar</button>
+      </td></tr>`;
+      console.error('informes_recientes no-array:', inf);
+      return;
+    }
+    _todos = inf;
+    document.getElementById('tb-inf').textContent = inf.length;
+    renderTabla(inf);
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--red);font-size:12px;">
+      Error de red: ${e.message} —
+      <button onclick="cargarInformes()" style="color:var(--accent);background:none;border:none;cursor:pointer;">🔄 Reintentar</button>
+    </td></tr>`;
+    console.error('cargarInformes exception:', e);
+  }
+}
+
+// Escape HTML para evitar XSS y HTML corruption en datos de BD
+function _esc(s) {
+  if (s == null) return '—';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function renderTabla(inf) {
+  const tbody = document.getElementById('tbody-main');
+  if (!inf || !inf.length) {
+    const lang = localStorage.getItem('sqa_lang')||'es';
+    tbody.innerHTML = `<tr><td colspan="12">
+      <div style="text-align:center;padding:48px 20px;">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="var(--border2)" stroke-width="1.5" style="display:block;margin:0 auto 14px">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+          <polyline points="10 9 9 9 8 9"/>
+        </svg>
+        <div style="font-size:15px;font-weight:600;color:var(--txt2);margin-bottom:6px;">${lang==='en'?'No inspection reports yet':'Sin informes de inspección aún'}</div>
+        <div style="font-size:12px;color:var(--txt3);margin-bottom:20px;">${lang==='en'?'Upload PDFs to start processing or load demo data':'Sube PDFs para procesar o carga datos de demostración'}</div>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+          <button onclick="document.getElementById('upload-modal')?.classList.add('open')"
+            style="display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:8px;
+              background:linear-gradient(135deg,var(--accent2),var(--accent));
+              color:#fff;border:none;cursor:pointer;font-size:13px;font-weight:700;font-family:'Inter',sans-serif;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+            ${lang==='en'?'Upload PDFs':'Subir PDFs'}
+          </button>
+          <button onclick="cargarDemoData()"
+            style="display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:8px;
+              background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.3);
+              color:#a78bfa;cursor:pointer;font-size:13px;font-weight:700;font-family:'Inter',sans-serif;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            ${lang==='en'?'Load Demo Data':'Cargar Demo'}
+          </button>
+        </div>
+      </div>
+    </td></tr>`;
+    return;
+  }
+  const esAdmin = ['admin','superadmin'].includes(_rolActual);
+  const lang    = localStorage.getItem('sqa_lang') || 'es';
+  const rows    = [];
+  for (const i of inf) {
+    try {
+      const ncr_e  = i.ncr_estado || 'abierta';
+      const ncr_dl = i.estado === 'rechazado'
+        ? `<a href="/api/generar-ncr-pdf/${i.id}?lang=${lang}" target="_blank" class="act-btn"
+             title="Descargar NCR PDF" style="color:#f87171;border-color:rgba(239,68,68,0.3);
+             display:inline-flex;align-items:center;justify-content:center;">
+             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+               <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>
+           <button class="act-btn" onclick="cambiarEstadoNcr(${i.id},&#39;${ncr_e}&#39;)"
+             title="Estado NCR"
+             style="color:${ncrEstadoColor(ncr_e)};border-color:${ncrEstadoColor(ncr_e)}44;font-size:9px;padding:2px 6px;min-width:auto;">
+             ${ncrEstadoLabel(ncr_e)}</button>`
+        : '';
+      rows.push(`
+        <tr onclick="verDetalle(${i.id})">
+          <td class="muted" style="font-size:10px;">#${i.id}</td>
+          <td class="mono">${_esc((i.numero_oc||'').substring(0,18))}</td>
+          <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_esc(i.proveedor)}</td>
+          <td class="muted">${_esc(i.inspector_nombre)}</td>
+          <td class="muted" style="font-size:11px;">${_esc(i.proyecto_codigo)}</td>
+          <td class="muted" style="font-size:11px;">${_esc(i.subido_por_nombre)}</td>
+          <td>${chip(i.estado)}</td>
+          <td>${flags(i)}</td>
+          <td>${confBar(i.confianza_gemini)}</td>
+          <td class="muted">${fmtF(i.fecha_procesado)}</td>
+          <td onclick="event.stopPropagation()">
+            ${i.pdf_gcs_path
+              ? `<button class="act-btn" onclick="verPdf(${i.id})" title="Ver PDF">
+                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                     <polyline points="14 2 14 8 20 8"/></svg></button>
+                 <button class="act-btn" onclick="descargarPdf(${i.id})" title="Descargar">
+                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                     <polyline points="8 17 12 21 16 17"/><line x1="12" y1="12" x2="12" y2="21"/>
+                     <path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"/></svg></button>`
+              : '<span class="muted" style="font-size:10px">—</span>'}
+            ${i.estado === 'rechazado'
+              ? `<button class="act-btn" onclick="verNcr(${i.id})" title="Ver NCR"
+                   style="color:#f87171;border-color:rgba(239,68,68,0.3);">
+                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                     <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                     <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></button>` : ''}
+          </td>
+          <td style="text-align:right;white-space:nowrap;" onclick="event.stopPropagation()">
+            <button class="act-btn" onclick="verDetalle(${i.id})" title="Ver detalle">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+            <button class="act-btn act-btn-ai" onclick="analizarConAgente(${i.id})" title="Analizar con IA"
+              style="border-color:rgba(56,189,248,0.3);color:var(--accent);">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></button>
+            ${ncr_dl}
+            ${i.proveedor
+              ? `<button class="act-btn" onclick="verScorecard('${encodeURIComponent(i.proveedor||'')}')"
+                   title="Scorecard" style="color:#a78bfa;border-color:rgba(167,139,250,0.3);">
+                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                     <rect x="2" y="3" width="20" height="14" rx="2"/>
+                     <line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></button>` : ''}
+            ${esAdmin
+              ? `<button class="act-btn danger" onclick="eliminarInforme(${i.id})" title="Eliminar">
+                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                     <polyline points="3 6 5 6 21 6"/>
+                     <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                     <path d="M10 11v6"/><path d="M14 11v6"/>
+                     <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>` : ''}
+          </td>
+        </tr>`);
+    } catch(rowErr) {
+      console.error('renderTabla row error id=' + i.id + ':', rowErr);
+      rows.push(`<tr><td colspan="12" style="color:#f87171;font-size:11px;padding:8px 12px;">
+        Error renderizando fila #${i.id}: ${rowErr.message}</td></tr>`);
+    }
+  }
+  tbody.innerHTML = rows.join('');
+}
+
+function filtrar() {
+  const q=document.getElementById('buscar').value.toLowerCase();
+  const st=document.getElementById('filtro-estado').value;
+  renderTabla(_todos.filter(i=>
+    (!q||(i.numero_oc||'').toLowerCase().includes(q)||(i.proveedor||'').toLowerCase().includes(q))&&
+    (!st||i.estado===st)
+  ));
+}
+
+// ── Analizar informe con Agente IA ─────────────────────────────────────────
+function analizarConAgente(informeId) {
+  window.location.href = `/agente?informe_id=${informeId}`;
+}
+
+// ── Banner de sugerencias IA ──────────────────────────────────────────────
+async function cargarSugerenciasIA() {
+  try {
+    const data = await fetch('/api/agente/sugerencias').then(r=>r.json());
+    if (!data.sugerencias || !data.sugerencias.length) return;
+    const criticas = data.sugerencias.filter(s => s.categoria === 'critico' || s.categoria === 'urgente');
+    if (!criticas.length) return;
+    const banner = document.getElementById('ai-banner');
+    if (!banner) return;
+    const primera = criticas[0];
+    banner.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#fbbf24;flex-shrink:0"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span style="font-size:12px;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${primera.texto}</span>
+      </div>
+      <button onclick="window.location.href='/agente?prompt='+encodeURIComponent(document.getElementById('ai-banner').dataset.prompt)"
+        style="background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.25);color:var(--accent);
+               padding:5px 14px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;
+               font-family:'Inter',sans-serif;flex-shrink:0;">
+        Consultar al Agente →
+      </button>`;
+    banner.dataset.prompt = primera.texto;
+    banner.style.display = 'flex';
+  } catch(e) {}
+}
+
+function fmtAlerta(iso){
+  if(!iso)return'';
+  const d=new Date(iso);
+  const ahora=new Date();
+  const diff=Math.floor((ahora-d)/1000);
+  if(diff<60)return'hace un momento';
+  if(diff<3600)return`hace ${Math.floor(diff/60)} min`;
+  if(diff<86400)return`hace ${Math.floor(diff/3600)} h`;
+  return d.toLocaleDateString('es-CL')+' '+d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+}
+async function cargarAlertas() {
+  const al=await fetch('/api/alertas/abiertas?'+_pf()).then(r=>r.json());
+  // Ordenar de más nueva a más antigua
+  al.sort((a,b)=>new Date(b.fecha_creacion||0)-new Date(a.fecha_creacion||0));
+  document.getElementById('tb-al').textContent=al.length;
+  const g=document.getElementById('alertas-grid');
+  if(!al.length){g.innerHTML=`<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--green);font-size:13px;">${_t('no_alerts_open')}</div>`;return;}
+  g.innerHTML=al.map(a=>{
+    const tc=a.tipo&&(a.tipo.includes('NCR')||a.tipo.includes('DETENIDA')||a.tipo.includes('RECHAZO'))?'crit':a.tipo&&a.tipo.includes('RETRASO')?'warn':'info';
+    const ts=a.fecha_creacion?`<span style="font-size:10px;color:var(--txt3);font-family:'JetBrains Mono',monospace;">${fmtAlerta(a.fecha_creacion)}</span>`:'';
+    return `<div class="alerta-card" id="al-${a.id}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
+        <div class="al-oc">${a.numero_oc||'—'}</div>
+        ${ts}
+      </div>
+      <span class="al-tipo ${tc}">${a.tipo||''}</span>
+      <div class="al-msg" style="margin-top:8px;">${a.mensaje||''}</div>
+      <div class="al-meta" style="margin-top:6px;">${a.inspector_nombre||'—'} · ${a.proveedor||'—'}</div>
+      <button class="btn btn-success btn-sm" style="margin-top:10px;width:100%;" onclick="cerrarAlerta(${a.id})">Marcar resuelta</button>
+    </div>`;
+  }).join('');
+}
+
+async function cerrarAlerta(id) {
+  const r=await fetch(`/api/alertas/cerrar/${id}`,{method:'POST'}).then(r=>r.json());
+  if(r.success){document.getElementById(`al-${id}`)?.remove();toast('✓ Alerta cerrada');cargarResumen();}
+}
+
+async function cargarProveedores() {
+  const p=await fetch('/api/proveedores/ranking?'+_pf()).then(r=>r.json());
+  const tb=document.getElementById('tbody-prov');
+  if(!p.length||p.error){tb.innerHTML='<tr><td colspan="12" style="text-align:center;padding:40px;color:var(--txt3);">Sin datos</td></tr>';return;}
+  tb.innerHTML=p.map((v,i)=>{
+    const cls=v.score>=70?'high':v.score>=40?'mid':'low';
+    const col=v.score>=70?'var(--green)':v.score>=40?'var(--yellow)':'var(--red)';
+    const rc=i===0?'rank-1':i===1?'rank-2':i===2?'rank-3':'rank-n';
+    return `<tr>
+      <td style="text-align:center"><span class="rank-badge ${rc}">${i+1}</span></td>
+      <td style="font-weight:600">${v.proveedor}</td>
+      <td><div class="conf-bar"><div class="score-bar"><div class="score-fill" style="width:${v.score}%;background:${col}"></div></div><span class="score-num score-${cls}">${v.score}</span></div></td>
+      <td class="muted">${v.total_informes}</td>
+      <td style="color:var(--green);font-weight:600">${v.aprobados}</td>
+      <td style="color:${v.rechazados?'var(--red)':'var(--txt3)'}">${v.rechazados}</td>
+      <td style="color:${v.ncrs?'var(--red)':'var(--txt3)'}">${v.ncrs}</td>
+      <td style="color:${v.retrasos?'var(--yellow)':'var(--txt3)'}">${v.retrasos}</td>
+      <td><span class="st ${v.tasa_aprobacion>=70?'st-ok':v.tasa_aprobacion>=40?'st-wrn':'st-err'}">${v.tasa_aprobacion}%</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Modal detalle ──────────────────────────────────────────────────────────
+async function verDetalle(id) {
+  document.getElementById('modal-overlay').classList.add('open');
+  document.getElementById('modal-body').innerHTML='<div style="text-align:center;padding:30px;color:var(--txt3);">Cargando...</div>';
+  try {
+    const inf=await fetch(`/api/informes/${id}`).then(r=>r.json());
+    if(inf.error){document.getElementById('modal-body').innerHTML=`<p style="color:var(--red)">${inf.error}</p>`;return;}
+    document.getElementById('modal-title').textContent=`Informe #${inf.id}`;
+    const def=(inf.defectos_lista||[]).filter(Boolean);
+    const ncrs=(inf.ncrs_lista||[]).filter(Boolean);
+    const alertasTags=[
+      inf.alerta_ncr?'<span class="flag flag-ncr">NCR</span>':'',
+      inf.alerta_oc_detenida?'<span class="flag flag-stop">DETENIDA</span>':'',
+      inf.alerta_retraso_gantt?'<span class="flag flag-gantt">RETRASO</span>':'',
+      inf.alerta_punch_list?'<span class="flag flag-punch">PUNCH</span>':''
+    ].filter(Boolean).join(' ') || '<span style="color:var(--txt3);font-size:12px;">Sin alertas activas</span>';
+    document.getElementById('modal-body').innerHTML=`
+      <!-- HERO -->
+      <div class="det-hero">
+        <div class="det-hero-top">
+          <div>
+            <div class="det-oc-big">${inf.numero_oc||'SIN-OC'}</div>
+            <div class="det-proveedor">${inf.proveedor||'Proveedor no especificado'}</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            ${chip(inf.estado)}
+            <div style="display:flex;gap:4px;">${alertasTags}</div>
+          </div>
+        </div>
+        <div class="det-meta-row">
+          <div class="det-meta-item"><span>Inspector</span><strong>${inf.inspector_nombre||'—'}</strong></div>
+          <div class="det-meta-item"><span>Proyecto</span><strong>${inf.proyecto||'—'}</strong></div>
+          <div class="det-meta-item"><span>Inspección</span><strong>${inf.fecha_inspeccion?new Date(inf.fecha_inspeccion).toLocaleDateString('es-CL'):'—'}</strong></div>
+          <div class="det-meta-item"><span>Procesado</span><strong>${fmtF(inf.fecha_procesado)}</strong></div>
+          <div class="det-meta-item"><span>Confianza IA</span><strong>${inf.confianza_gemini?(inf.confianza_gemini*100).toFixed(0)+'%':'—'}</strong></div>
+          <div class="det-meta-item"><span>Formato</span><strong>${inf.formato_informe||'—'}</strong></div>
+        </div>
+      </div>
+
+      <!-- CONCLUSIÓN GEMINI -->
+      <div class="det-section">
+        <div class="det-section-title">Conclusión IA — Gemini 2.5 Flash</div>
+        <div class="det-conclusion">${inf.resumen_conclusion||'Sin conclusión disponible.'}</div>
+      </div>
+
+      ${def.length?`
+      <!-- DEFECTOS -->
+      <div class="det-section">
+        <div class="det-section-title">Defectos detectados (${def.length})</div>
+        ${def.map(d=>`<div class="det-defecto-item">${d}</div>`).join('')}
+      </div>`:''}
+
+      ${ncrs.length?`
+      <!-- NCRs -->
+      <div class="det-section">
+        <div class="det-section-title">No Conformidades (NCRs)</div>
+        <div>${ncrs.map(n=>`<span class="det-ncr-chip">${n}</span>`).join('')}</div>
+      </div>`:''}
+
+      <!-- ACCIÓN DEL SUPERVISOR -->
+      <div class="modal-actions">
+        <select class="sel-estado" id="modal-estado">
+          <option value="aprobado" ${inf.estado==='aprobado'?'selected':''}>Aprobado</option>
+          <option value="rechazado" ${inf.estado==='rechazado'?'selected':''}>Rechazado</option>
+          <option value="en_espera" ${inf.estado==='en_espera'?'selected':''}>En espera</option>
+          <option value="revision_manual" ${inf.estado==='revision_manual'?'selected':''}>Revision Manual</option>
+        </select>
+        <input type="text" class="nota-input" id="modal-nota" placeholder="Nota del supervisor (opcional)">
+        <button class="btn btn-primary btn-sm" onclick="guardarEstado(${inf.id})">Guardar</button>
+        ${inf.estado==='rechazado'?`<a href="/api/generar-ncr-pdf/${inf.id}?lang=${localStorage.getItem('sqa_lang')||'es'}" target="_blank" class="btn btn-sm btn-danger">${_t('btn_download_ncr')||'NCR'}</a>`:''}
+        <button class="btn btn-ghost btn-sm" onclick="analizarConAgente(${inf.id})" title="Analizar con Agente IA">Analizar con IA</button>
+      </div>`;
+  } catch(e) { document.getElementById('modal-body').innerHTML='<p style="color:var(--red)">Error</p>'; }
+}
+
+function cerrarModal(){document.getElementById('modal-overlay').classList.remove('open')}
+
+async function guardarEstado(id) {
+  const e=document.getElementById('modal-estado').value;
+  const n=document.getElementById('modal-nota').value.trim();
+  const r=await fetch(`/api/informes/${id}/estado`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({estado:e,nota:n})}).then(r=>r.json());
+  if(r.success){toast('✓ Estado actualizado');cerrarModal();cargarInformes();cargarResumen();}
+  else toast('Error: '+r.error,'err');
+}
+
+async function eliminarInforme(id) {
+  if(!confirm(`¿Eliminar informe #${id}?`))return;
+  const r=await fetch(`/api/informes/${id}`,{method:'DELETE'}).then(r=>r.json());
+  if(r.success){toast('✓ Eliminado');cargarInformes();cargarResumen();}
+  else toast('Error','err');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+// ── PDF view/download ────────────────────────────────────────────────────
+async function verPdf(id) {
+  try {
+    const r = await fetch(`/api/pdf/ver/${id}`).then(r=>r.json());
+    if(r.url) window.open(r.url, '_blank');
+    else toast('PDF no disponible','err');
+  } catch(e) { toast('Error','err'); }
+}
+function descargarPdf(id) { window.open(`/api/pdf/descargar/${id}`, '_blank'); }
+
+async function verNcr(id) {
+  try {
+    const r = await fetch(`/api/ncr/ver/${id}`).then(r=>r.json());
+    if (r.url) {
+      // inline = generado on-the-fly, abrir en nueva pestaña directamente
+      window.open(r.url, '_blank');
+    } else if (r.generando) {
+      toast('NCR en proceso, intenta en unos segundos');
+    } else if (r.no_disponible) {
+      // NCR no generada aún → generarla on-the-fly con reportlab
+      toast('Generando NCR...');
+      window.open(`/api/generar-ncr-pdf/${id}?lang=${localStorage.getItem('sqa_lang')||'es'}`, '_blank');
+    } else {
+      // Fallback directo — siempre funciona
+      window.open(`/api/generar-ncr-pdf/${id}?lang=${localStorage.getItem('sqa_lang')||'es'}`, '_blank');
+    }
+  } catch(e) {
+    // Si la API falla, ir directo al endpoint de generación
+    window.open(`/api/generar-ncr-pdf/${id}?lang=${localStorage.getItem('sqa_lang')||'es'}`, '_blank');
+  }
+}
+
+// ── Upload modal ──────────────────────────────────────────────────────────
+let _upFiles = [];
+function upFilesSel(inp) {
+  _upFiles = Array.from(inp.files).filter(f=>f.name.toLowerCase().endsWith('.pdf'));
+  const lbl = document.getElementById('up-label');
+  if(_upFiles.length===1) lbl.innerHTML = `<strong>${_upFiles[0].name}</strong>`;
+  else if(_upFiles.length>1) lbl.innerHTML = `<strong>${_upFiles.length} PDFs seleccionados</strong>`;
+  document.getElementById('up-dz').style.borderColor = 'var(--green)';
+}
+async function upEnviar() {
+  if(!_upFiles.length){upMsg('Selecciona al menos un PDF','err');return;}
+  const btn=document.getElementById('up-btn');
+  btn.disabled=true; btn.textContent='Subiendo...';
+  const fd=new FormData();
+  _upFiles.forEach(f=>fd.append('pdfs',f));
+  fd.append('oc',document.getElementById('up-oc').value.trim());
+  fd.append('proveedor',document.getElementById('up-prov').value.trim());
+  try {
+    const r=await fetch('/api/alertas/subir',{method:'POST',body:fd}).then(r=>r.json());
+    if(r.success){
+      upMsg('✓ '+r.mensaje,'ok');
+      toast('✓ '+r.mensaje);
+      _upFiles=[];
+      document.getElementById('up-label').innerHTML='Haz clic o arrastra <strong style="color:var(--accent)">uno o más PDFs</strong> aquí';
+      document.getElementById('up-dz').style.borderColor='';
+      document.getElementById('up-files').value='';
+      document.getElementById('up-oc').value='';
+      document.getElementById('up-prov').value='';
+      setTimeout(()=>{document.getElementById('upload-modal').classList.remove('open');cargarTodo();},2000);
+    } else upMsg('✕ '+(r.error||'Error'),'err');
+  } catch(e){upMsg('Error de red','err');}
+  finally{btn.disabled=false;btn.textContent='Subir y procesar';}
+}
+function upMsg(t,tipo){const e=document.getElementById('up-msg');e.textContent=t;e.style.display='block';
+  e.style.color=tipo==='ok'?'#34d399':'#f87171';e.style.background=tipo==='ok'?'rgba(16,185,129,0.08)':'rgba(239,68,68,0.08)';}
+
+// Drag & drop para el modal de subida
+document.addEventListener('DOMContentLoaded', () => {
+  const dz = document.getElementById('up-dz');
+  if(dz){
+    dz.addEventListener('dragover',  e => { e.preventDefault(); dz.style.borderColor='var(--accent)'; dz.style.background='rgba(56,189,248,0.05)'; });
+    dz.addEventListener('dragleave', e => { dz.style.borderColor='var(--border2)'; dz.style.background=''; });
+    dz.addEventListener('drop', e => {
+      e.preventDefault();
+      dz.style.borderColor='var(--border2)'; dz.style.background='';
+      const inp = document.getElementById('up-files');
+      // Simular selección con los archivos arrastrados
+      const dt = new DataTransfer();
+      Array.from(e.dataTransfer.files).filter(f=>f.name.toLowerCase().endsWith('.pdf')).forEach(f=>dt.items.add(f));
+      inp.files = dt.files;
+      upFilesSel(inp);
+    });
+  }
+});
+
+let _proyectoFiltro = '';
+
+async function cargarProyectos() {
+  try {
+    const proys = await fetch('/api/proyectos/lista').then(r=>r.json());
+    const sel = document.getElementById('filtro-proyecto');
+    if (_rolActual === 'superadmin' && proys.length > 0) {
+      sel.style.display = 'block';
+      sel.innerHTML = '<option value="">Todos los proyectos</option>' +
+        proys.map(p => `<option value="${p.id}" ${p.id==_proyectoFiltro?'selected':''}>${p.codigo} — ${p.nombre}</option>`).join('');
+    }
+  } catch(e) {}
+}
+
+function cambiarProyecto() {
+  _proyectoFiltro = document.getElementById('filtro-proyecto').value;
+  cargarTodo();
+}
+
+function _pf() { return _proyectoFiltro ? `&proyecto_id=${_proyectoFiltro}` : ''; }
+
+async function cargarTodo(){cargarResumen();cargarInformes();cargarAlertas();cargarProveedores();cargarCharts();}
+
+async function cargarDemoData() {
+  const btn = document.getElementById('btn-demo');
+  if (!btn) return;
+  const lang = localStorage.getItem('sqa_lang')||'es';
+  const confirmar = lang==='en'
+    ? 'Load 15 realistic demo inspection reports? This will populate the dashboard with sample data.'
+    : '¿Cargar 15 informes de demostración realistas? Esto llenará el dashboard con datos de ejemplo.';
+  if (!confirm(confirmar)) return;
+  btn.disabled = true;
+  btn.innerHTML = '<span style="animation:spin 1s linear infinite;display:inline-block;">⟳</span> ' + (lang==='en'?'Loading...':'Cargando...');
+  try {
+    const res  = await fetch('/api/demo/cargar', { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) {
+      btn.textContent = '✓ ' + (lang==='en' ? data.insertados + ' reports loaded' : data.insertados + ' informes cargados');
+      btn.style.color = '#10b981';
+      btn.style.borderColor = '#10b981';
+      setTimeout(() => cargarTodo(), 800);
+    } else {
+      btn.textContent = '✗ Error';
+      btn.disabled = false;
+      console.error(data.error);
+    }
+  } catch(e) {
+    btn.textContent = '✗ Error';
+    btn.disabled = false;
+  }
+}
+
+// ── Auto-refresh liviano: solo recarga la tabla si llega un informe nuevo ──
+let _ultimoInformeId = 0;
+
+async function checkNuevosInformes() {
+  try {
+    const res = await fetch('/api/dashboard/informes_recientes?limite=1' + _pf());
+    const data = await res.json();
+    if (!Array.isArray(data) || !data.length) return;
+    const nuevoId = data[0].id;
+    if (_ultimoInformeId === 0) { _ultimoInformeId = nuevoId; return; }
+    if (nuevoId > _ultimoInformeId) {
+      _ultimoInformeId = nuevoId;
+      // Llegó un nuevo informe — actualizar tabla + KPIs + badge
+      cargarInformes();
+      cargarResumen();
+      cargarAlertas();
+      // Notificación visual sutil
+      const badge = document.getElementById('tb-inf');
+      if (badge) {
+        badge.style.transition = 'background 0.3s';
+        badge.style.background = 'rgba(56,189,248,0.3)';
+        setTimeout(() => { badge.style.background = ''; }, 2000);
+      }
+    }
+  } catch(e) {}
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  fetch('/api/perfil').then(r=>r.json()).then(p=>{_rolActual=p.rol||'';cargarProyectos();});
+  cargarTodo();
+  cargarSugerenciasIA();
+  // Polling liviano cada 8s solo para detectar nuevos informes
+  setInterval(checkNuevosInformes, 8000);
+  // Refresh completo cada 60s (KPIs, alertas, proveedores)
+  setInterval(cargarTodo, 60000);
+});
+
+// ── Centro de Agentes IA ───────────────────────────────────────────────────
+let _decisiones = [];
+
+async function cargarAgentes() {
+  try {
+    const data = await fetch('/api/agentes/decisiones?limite=50').then(r=>r.json());
+    _decisiones = data.decisiones || [];
+    renderAgentes(_decisiones);
+    const total  = _decisiones.length;
+    const sqs    = _decisiones.filter(d=>d.agente==='SQS').length;
+    const act    = _decisiones.filter(d=>d.agente==='ACTIVADOR').length;
+    const tokens = _decisiones.reduce((s,d)=>s+(d.tokens_usados||0),0);
+    document.getElementById('as-total').textContent  = total;
+    document.getElementById('as-sqs').textContent    = sqs;
+    document.getElementById('as-act').textContent    = act;
+    document.getElementById('as-tokens').textContent = tokens>1000?(tokens/1000).toFixed(1)+'k':tokens;
+  } catch(e) {
+    document.getElementById('decision-list').innerHTML =
+      '<div style="padding:30px;text-align:center;color:var(--txt3);">Sin datos de agentes aún.<br><small>Los datos aparecen cuando el sistema procesa PDFs con los MCPs activos.</small></div>';
+  }
+}
+
+function renderAgentes(decisiones) {
+  const list = document.getElementById('decision-list');
+  if(!decisiones.length){ list.innerHTML='<div style="padding:30px;text-align:center;color:var(--txt3);">Sin decisiones registradas.</div>'; return; }
+  list.innerHTML = decisiones.map(d=>{
+    const cls   = (d.agente||'').toLowerCase()==='sqs'?'sqs':'activador';
+    const emoji = cls==='sqs'?'':'';
+    const conf  = d.confianza?(d.confianza*100).toFixed(0)+'%':'—';
+    const color = d.confianza>=0.9?'var(--green)':d.confianza>=0.7?'var(--yellow)':'var(--red)';
+    const ts    = d.timestamp?new Date(d.timestamp).toLocaleString('es-CL',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}):'—';
+    const normas= (d.normas_consultadas||[]).map(n=>`<span class="norma-tag">${n}</span>`).join('');
+    const salida= d.salida?JSON.stringify(d.salida).substring(0,80):'—';
+    return `<div class="decision-item">
+      <div class="dec-badge ${cls}">${emoji}</div>
+      <div class="dec-info">
+        <div class="dec-top">
+          <span class="dec-agente ${cls}">${d.agente||'—'}</span>
+          <span class="dec-accion">${d.accion||'—'}</span>
+          ${d.informe_id?`<span class="muted" style="font-size:10px;">· Informe #${d.informe_id}</span>`:''}
+        </div>
+        <div class="dec-detalle">${salida}</div>
+        ${normas?`<div style="margin-top:4px;">${normas}</div>`:''}
+      </div>
+      <div class="dec-meta">
+        <div class="dec-conf" style="color:${color}">${conf}</div>
+        <div class="dec-tokens">${d.tokens_usados?d.tokens_usados+' tk':''}</div>
+        <div class="dec-time">${ts}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filtrarAgente(agente,btn){
+  document.querySelectorAll('.agent-filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAgentes(agente==='todos'?_decisiones:_decisiones.filter(d=>d.agente===agente));
+}
+
+// mt function already handles all tabs including agentes
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  MEJORA #2 — RISK SCORE ENGINE
+// ══════════════════════════════════════════════════════════════════════════════
+function abrirRiskScore() {
+  const m = document.getElementById('modal-risk');
+  m.style.display = 'flex';
+  document.getElementById('risk-score-content').innerHTML = '<div style="color:var(--txt3);text-align:center;padding:20px;">Cargando…</div>';
+  fetch('/api/risk-score').then(r=>r.json()).then(data => {
+    const provs = data.proveedores || [];
+    if (!provs.length) {
+      document.getElementById('risk-score-content').innerHTML = '<div style="color:var(--txt3);text-align:center;padding:20px;">Sin datos suficientes</div>';
+      return;
+    }
+    const rows = provs.map(p => {
+      const color = p.nivel_riesgo==='alto' ? '#f87171' : p.nivel_riesgo==='medio' ? '#fbbf24' : '#4ade80';
+      const barW  = p.riesgo + '%';
+      return `<tr>
+        <td style="font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.proveedor}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div style="width:80px;height:6px;background:var(--border);border-radius:3px;overflow:hidden;">
+              <div style="width:${barW};height:100%;background:${color};border-radius:3px;transition:width 1s;"></div>
+            </div>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:${color};">${p.riesgo}</span>
+          </div>
+        </td>
+        <td><span style="padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;background:${p.nivel_riesgo==='alto'?'rgba(239,68,68,.12)':p.nivel_riesgo==='medio'?'rgba(245,158,11,.12)':'rgba(34,197,94,.12)'};color:${color};">${p.nivel_riesgo.toUpperCase()}</span></td>
+        <td style="font-family:'JetBrains Mono',monospace;font-size:11px;">${p.tasa_rechazo_pct}%</td>
+        <td style="font-size:11px;color:var(--txt3);">${p.total} insp.</td>
+        <td><button onclick="verScorecard('${encodeURIComponent(p.proveedor)}')" style="padding:3px 10px;border-radius:5px;border:1px solid rgba(167,139,250,.3);background:none;color:#a78bfa;font-size:11px;cursor:pointer;">Scorecard →</button></td>
+      </tr>`;
+    }).join('');
+    document.getElementById('risk-score-content').innerHTML = `
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        <thead><tr style="color:var(--txt3);font-size:10px;text-transform:uppercase;letter-spacing:.5px;">
+          <th style="text-align:left;padding:6px 8px;">Proveedor</th>
+          <th style="text-align:left;padding:6px 8px;">Risk Score</th>
+          <th style="padding:6px 8px;">Nivel</th>
+          <th style="padding:6px 8px;">% Rechazo</th>
+          <th style="padding:6px 8px;">Total</th>
+          <th style="padding:6px 8px;">Acción</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  }).catch(() => {
+    document.getElementById('risk-score-content').innerHTML = '<div style="color:var(--red);text-align:center;padding:20px;">Error al cargar datos</div>';
+  });
+}
+function cerrarRiskScore() { document.getElementById('modal-risk').style.display='none'; }
+document.getElementById('modal-risk').addEventListener('click', e => { if(e.target===e.currentTarget) cerrarRiskScore(); });
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  MEJORA #4 — CHAT CON DASHBOARD
+// ══════════════════════════════════════════════════════════════════════════════
+function abrirDashboardChat() {
+  document.getElementById('modal-dash-chat').style.display='flex';
+  setTimeout(()=>document.getElementById('dash-chat-input').focus(),100);
+}
+function cerrarDashboardChat() { document.getElementById('modal-dash-chat').style.display='none'; }
+document.getElementById('modal-dash-chat').addEventListener('click', e => { if(e.target===e.currentTarget) cerrarDashboardChat(); });
+
+function quickDashChat(txt) {
+  document.getElementById('dash-chat-input').value = txt;
+  enviarDashChat();
+}
+
+async function enviarDashChat() {
+  const inp = document.getElementById('dash-chat-input');
+  const pregunta = inp.value.trim();
+  if (!pregunta) return;
+  inp.value = '';
+  const msgs = document.getElementById('dash-chat-msgs');
+  msgs.innerHTML += `<div style="align-self:flex-end;background:var(--accent2);color:#fff;padding:8px 12px;border-radius:10px 10px 3px 10px;max-width:85%;">${pregunta}</div>`;
+  msgs.innerHTML += `<div id="dash-thinking" style="color:var(--txt3);font-size:12px;align-self:flex-start;">Gemini pensando…</div>`;
+  msgs.scrollTop = msgs.scrollHeight;
+  try {
+    const res = await fetch('/api/dashboard/chat', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({pregunta})
+    });
+    const data = await res.json();
+    document.getElementById('dash-thinking')?.remove();
+    const txt = data.respuesta || data.error || 'Sin respuesta';
+    msgs.innerHTML += `<div style="align-self:flex-start;background:var(--bg3);border:1px solid var(--border);padding:8px 12px;border-radius:10px 10px 10px 3px;max-width:90%;font-size:13px;line-height:1.6;">${txt}</div>`;
+    msgs.scrollTop = msgs.scrollHeight;
+  } catch(e) {
+    document.getElementById('dash-thinking')?.remove();
+    msgs.innerHTML += `<div style="color:var(--red);font-size:12px;">Error: ${e.message}</div>`;
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  MEJORA #6 — SUPPLIER SCORECARD
+// ══════════════════════════════════════════════════════════════════════════════
+async function verScorecard(nombreEnc) {
+  cerrarRiskScore();
+  const nombre = decodeURIComponent(nombreEnc);
+  // Crear modal dinámico
+  let mo = document.getElementById('modal-scorecard');
+  if (!mo) {
+    mo = document.createElement('div');
+    mo.id = 'modal-scorecard';
+    mo.style.cssText = 'display:flex;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;align-items:center;justify-content:center;';
+    mo.innerHTML = `<div style="background:var(--bg2);border:1px solid var(--border2);border-radius:14px;width:min(680px,95vw);max-height:88vh;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span id="sc-titulo" style="font-weight:700;font-size:15px;">Scorecard Proveedor</span>
+        <button onclick="document.getElementById('modal-scorecard').remove()" style="background:none;border:none;color:var(--txt2);font-size:18px;cursor:pointer;">✕</button>
+      </div>
+      <div id="sc-content"><div style="color:var(--txt3);text-align:center;padding:30px;">Cargando inteligencia de proveedor…</div></div>
+    </div>`;
+    document.body.appendChild(mo);
+  } else {
+    mo.style.display = 'flex';
+  }
+
+  try {
+    const _scRes = await fetch(`/api/supplier-scorecard/${nombreEnc}`);
+    if (!_scRes.ok) {
+      let msg = `HTTP ${_scRes.status}`;
+      try { const j = await _scRes.json(); msg = j.error || msg; } catch(e) { msg = await _scRes.text().then(t=>t.substring(0,200)).catch(()=>msg); }
+      document.getElementById('sc-content').innerHTML = `<div style="color:var(--red);padding:20px;">Error: ${msg}</div>`;
+      return;
+    }
+    const data = await _scRes.json();
+    if (data.error) { document.getElementById('sc-content').innerHTML = `<div style="color:var(--red);padding:20px;">${data.error}</div>`; return; }
+    const r = data.resumen;
+    const tc = r.tendencia==='mejorando' ? '#4ade80' : r.tendencia==='empeorando' ? '#f87171' : '#fbbf24';
+    const histRows = (data.historial||[]).slice(0,6).map(i =>
+      `<tr><td style="font-size:11px;color:var(--txt3);">${String(i.fecha_creacion||'').slice(0,10)}</td>
+       <td style="font-size:11px;">${i.numero_oc||'—'}</td>
+       <td><span style="padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;background:${i.estado==='aprobado'?'rgba(34,197,94,.12)':i.estado==='rechazado'?'rgba(239,68,68,.12)':'rgba(245,158,11,.12)'};color:${i.estado==='aprobado'?'#4ade80':i.estado==='rechazado'?'#f87171':'#fbbf24'};">${(i.estado||'').toUpperCase()}</span></td>
+       <td style="font-family:'JetBrains Mono',monospace;font-size:11px;">${i.score_gemini||'—'}/100</td></tr>`
+    ).join('');
+
+    document.getElementById('sc-titulo').textContent = `${nombre}`;
+    document.getElementById('sc-content').innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;">
+        ${[
+          ['Inspecciones', r.total, 'var(--accent)'],
+          ['Aprobados', r.aprobados, '#4ade80'],
+          ['Rechazados', r.rechazados, '#f87171'],
+          ['Score Prom.', `${r.score_promedio}/100`, tc],
+        ].map(([l,v,c])=>`<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;">
+          <div style="font-size:10px;color:var(--txt3);font-weight:700;text-transform:uppercase;margin-bottom:4px;">${l}</div>
+          <div style="font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace;color:${c};">${v}</div>
+        </div>`).join('')}
+      </div>
+      <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:12px;">
+        <div style="font-size:10px;color:var(--txt3);font-weight:700;text-transform:uppercase;margin-bottom:6px;">Tendencia Score</div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px;">
+          <span>Anterior: <strong>${r.score_anterior}/100</strong></span>
+          <span style="font-size:18px;">→</span>
+          <span>Reciente: <strong style="color:${tc};">${r.score_reciente}/100</strong></span>
+          <span style="padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;background:rgba(0,0,0,.2);color:${tc};">${r.tendencia.toUpperCase()}</span>
+        </div>
+      </div>
+      <div style="background:rgba(167,139,250,.06);border:1px solid rgba(167,139,250,.2);border-radius:8px;padding:12px;margin-bottom:12px;">
+        <div style="font-size:10px;color:#a78bfa;font-weight:700;text-transform:uppercase;margin-bottom:6px;">Predicción IA (Gemini)</div>
+        <div style="font-size:13px;line-height:1.6;color:var(--txt1);">${data.prediccion_ia||'—'}</div>
+      </div>
+      <div style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px;">Últimas Inspecciones</div>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;">
+        <thead><tr style="color:var(--txt3);font-size:10px;text-transform:uppercase;">
+          <th style="text-align:left;padding:4px 6px;">Fecha</th><th style="text-align:left;padding:4px 6px;">OC</th>
+          <th style="padding:4px 6px;">Estado</th><th style="padding:4px 6px;">Score</th>
+        </tr></thead>
+        <tbody>${histRows}</tbody>
+      </table>`;
+  } catch(e) {
+    document.getElementById('sc-content').innerHTML = `<div style="color:var(--red);">Error: ${e.message}</div>`;
+  }
+}
+</script>
+
+<!-- ── Chart.js ─────────────────────────────────────────────────────── -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script>
+let _chartTendencia = null, _chartDonut = null, _chartDefectos = null;
+
+async function cargarCharts() {
+  try {
+    const pf = typeof _pf === 'function' ? _pf() : '';
+    const data = await fetch('/api/dashboard/tendencia?dias=30' + pf).then(r => r.json());
+    if (!data || !data.serie) return;
+
+    const labels  = data.serie.map(d => d.dia.slice(5));  // MM-DD
+    const aprobados  = data.serie.map(d => d.aprobados);
+    const rechazados = data.serie.map(d => d.rechazados);
+    const scoreAvg   = data.serie.map(d => d.score_avg);
+
+    const GRID_COLOR   = 'rgba(255,255,255,0.05)';
+    const TICK_COLOR   = '#64748b';
+    const baseOpts = {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 10 } } },
+      scales: {
+        x: { grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR, font: { size: 10 }, maxTicksLimit: 8 } },
+        y: { grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR, font: { size: 10 } }, beginAtZero: true }
+      }
+    };
+
+    // ── Línea de tendencia ─────────────────────────────────────────
+    const ctxL = document.getElementById('chart-tendencia')?.getContext('2d');
+    if (ctxL) {
+      if (_chartTendencia) _chartTendencia.destroy();
+      _chartTendencia = new Chart(ctxL, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: _t('kpi_approved') || 'Aprobados',  data: aprobados,  borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.08)', tension: 0.4, fill: true, pointRadius: 2 },
+            { label: _t('kpi_rejected') || 'Rechazados', data: rechazados, borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.08)',   tension: 0.4, fill: true, pointRadius: 2 },
+          ]
+        },
+        options: { ...baseOpts, plugins: { ...baseOpts.plugins, tooltip: { mode: 'index', intersect: false } } }
+      });
+    }
+
+    // ── Donut de estados ───────────────────────────────────────────
+    const ctxD = document.getElementById('chart-donut')?.getContext('2d');
+    if (ctxD) {
+      if (_chartDonut) _chartDonut.destroy();
+      const dist = data.distribucion || {};
+      const dLabels = Object.keys(dist).map(k => _t('state_' + k) || k);
+      const dVals   = Object.values(dist);
+      const COLORS  = { aprobado:'#10b981', rechazado:'#ef4444', en_espera:'#f59e0b', revisar:'#8b5cf6' };
+      const dColors = Object.keys(dist).map(k => COLORS[k] || '#64748b');
+      _chartDonut = new Chart(ctxD, {
+        type: 'doughnut',
+        data: { labels: dLabels, datasets: [{ data: dVals, backgroundColor: dColors, borderWidth: 0, hoverOffset: 4 }] },
+        options: {
+          responsive: true, maintainAspectRatio: true, cutout: '68%',
+          plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 10, padding: 8 } } }
+        }
+      });
+    }
+
+    // ── Barras de defectos ─────────────────────────────────────────
+    const ctxB = document.getElementById('chart-defectos')?.getContext('2d');
+    if (ctxB && data.defectos_top?.length) {
+      if (_chartDefectos) _chartDefectos.destroy();
+      const defLabels = data.defectos_top.map(d => (d.tipo||'').substring(0,18));
+      const defVals   = data.defectos_top.map(d => d.n);
+      _chartDefectos = new Chart(ctxB, {
+        type: 'bar',
+        data: {
+          labels: defLabels,
+          datasets: [{ label: _t('col_defect_desc') || 'Defectos', data: defVals,
+            backgroundColor: 'rgba(139,92,246,0.7)', borderRadius: 4, borderSkipped: false }]
+        },
+        options: {
+          ...baseOpts, indexAxis: 'y',
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR, font: { size: 10 } } },
+            y: { grid: { display: false }, ticks: { color: TICK_COLOR, font: { size: 10 } } }
+          }
+        }
+      });
+    } else if (ctxB) {
+      // Sin datos de defectos — mensaje
+      ctxB.canvas.parentElement.innerHTML += '<div style="color:var(--txt3);font-size:12px;text-align:center;margin-top:20px;">' + (_t('no_data') || 'Sin datos') + '</div>';
+    }
+  } catch(e) { console.warn('cargarCharts error:', e); }
+}
+
+// Llamar charts junto con el resto del dashboard
+document.addEventListener('DOMContentLoaded', () => { cargarCharts(); });
+</script>
+{% endblock %}

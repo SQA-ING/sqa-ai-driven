@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% block title %}Checklist de Inspección{% endblock %}
+{% block content %}
+<div id="ck-loading" style="text-align:center;padding:60px 20px">
+  <div class="spinner" style="width:40px;height:40px;border:3px solid var(--border);
+    border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 16px"></div>
+  <p style="color:var(--txt3)">Cargando orden de inspección…</p>
+</div>
+
+<div id="ck-main" style="display:none">
+  <!-- Header OC -->
+  <div class="card" style="margin-bottom:20px;padding:20px 24px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+          <span id="ck-badge-tipo" class="badge" style="font-size:13px"></span>
+          <span id="ck-badge-prio" class="badge" style="font-size:11px"></span>
+        </div>
+        <h2 id="ck-numero" style="font-size:1.4rem;font-weight:700;color:var(--accent)"></h2>
+        <p id="ck-proveedor" style="color:var(--txt2);margin:2px 0"></p>
+        <p id="ck-desc" style="color:var(--txt3);font-size:13px"></p>
+      </div>
+      <div style="text-align:right">
+        <p style="font-size:12px;color:var(--txt3)">Inspector</p>
+        <p id="ck-inspector" style="font-weight:600"></p>
+        <p style="font-size:12px;color:var(--txt3);margin-top:4px">Norma</p>
+        <p id="ck-norma" style="font-weight:500;color:var(--accent)"></p>
+      </div>
+    </div>
+    <!-- Barra de progreso -->
+    <div style="margin-top:16px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--txt3);margin-bottom:4px">
+        <span>Progreso</span>
+        <span id="ck-prog-text">0 / 0 ítems completados</span>
+      </div>
+      <div style="background:var(--border);border-radius:99px;height:6px;overflow:hidden">
+        <div id="ck-prog-bar" style="height:100%;background:var(--accent);width:0%;transition:.3s;border-radius:99px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checklist ítems agrupados por categoría -->
+  <div id="ck-items"></div>
+
+  <!-- Observaciones finales -->
+  <div class="card" style="margin-bottom:20px;padding:20px 24px">
+    <h3 style="font-size:1rem;font-weight:600;margin-bottom:12px">
+      📝 Observaciones Generales del Inspector
+    </h3>
+    <textarea id="ck-obs" class="form-input" rows="4"
+      placeholder="Registra cualquier observación adicional, condiciones ambientales, anomalías encontradas fuera del checklist…"
+      style="resize:vertical"></textarea>
+  </div>
+
+  <!-- Botones de acción -->
+  <div style="display:flex;gap:12px;justify-content:flex-end;margin-bottom:32px;flex-wrap:wrap">
+    <button class="btn-secondary" onclick="history.back()">← Volver</button>
+    <button class="btn-primary" id="btn-submit" onclick="enviarChecklist()">
+      ✔ Finalizar Inspección
+    </button>
+  </div>
+</div>
+
+<!-- Modal resultado -->
+<div id="modal-result" class="modal-overlay" style="display:none">
+  <div class="modal-box" style="max-width:480px;width:95%;text-align:center">
+    <div id="result-icon" style="font-size:4rem;margin-bottom:12px"></div>
+    <h2 id="result-titulo" style="font-size:1.4rem;margin-bottom:8px"></h2>
+    <p id="result-sub" style="color:var(--txt2);margin-bottom:16px"></p>
+    <div id="result-score-wrap" style="margin:16px auto;width:100px;height:100px;position:relative">
+      <svg width="100" height="100" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="42" fill="none" stroke="var(--border)" stroke-width="8"/>
+        <circle id="result-arc" cx="50" cy="50" r="42" fill="none"
+          stroke="var(--accent)" stroke-width="8"
+          stroke-dasharray="264" stroke-dashoffset="264"
+          stroke-linecap="round" transform="rotate(-90 50 50)"
+          style="transition:stroke-dashoffset 1s ease"/>
+      </svg>
+      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <span id="result-score-num" style="font-size:1.6rem;font-weight:700"></span>
+        <span style="font-size:11px;color:var(--txt3)">Score</span>
+      </div>
+    </div>
+    <p id="result-resumen" style="color:var(--txt2);font-size:13px;text-align:left;
+      background:var(--card-hover,#ffffff08);border-radius:8px;padding:12px;margin:12px 0"></p>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:16px">
+      <button class="btn-secondary" onclick="window.location.href='/ordenes'">Ver Órdenes</button>
+      <button class="btn-primary" id="btn-ver-informe" onclick="verInformeResult()">📄 Ver Informe</button>
+    </div>
+  </div>
+</div>
+
+<style>
+@keyframes spin{to{transform:rotate(360deg)}}
+.item-row{display:flex;align-items:center;gap:12px;padding:14px 0;
+  border-bottom:1px solid var(--border)}
+.item-row:last-child{border-bottom:none}
+.item-text{flex:1;font-size:14px;color:var(--txt1)}
+.item-norma{font-size:11px;color:var(--txt3);margin-top:2px}
+.radio-group{display:flex;gap:6px;flex-wrap:wrap}
+.radio-opt{cursor:pointer;padding:5px 11px;border-radius:20px;font-size:12px;font-weight:500;
+  border:1px solid var(--border);color:var(--txt2);transition:.15s;user-select:none;white-space:nowrap}
+.radio-opt:hover{border-color:var(--accent);color:var(--accent)}
+.radio-opt.selected-conforme{background:#10b98122;border-color:#10b981;color:#10b981}
+.radio-opt.selected-no_conforme{background:#ef444422;border-color:#ef4444;color:#ef4444}
+.radio-opt.selected-observado{background:#f59e0b22;border-color:#f59e0b;color:#f59e0b}
+.radio-opt.selected-n_a{background:#6b728022;border-color:#6b7280;color:#9ca3af}
+.cat-header{font-size:12px;font-weight:600;color:var(--txt3);text-transform:uppercase;
+  letter-spacing:.08em;margin:20px 0 6px;padding:0 2px}
+</style>
+
+<script>
+const OC_ID = {{ oc_id }};
+let _oc = null;
+let _respuestas = {};
+let _informeId = null;
+
+async function cargarOC() {
+  try {
+    const res = await fetch(`/api/ordenes/${OC_ID}`);
+    if (!res.ok) throw new Error('OC no encontrada');
+    _oc = await res.json();
+    renderOC();
+  } catch(e) {
+    document.getElementById('ck-loading').innerHTML =
+      `<p style="color:#ef4444;padding:40px">Error: ${e.message}</p>`;
+  }
+}
+
+function renderOC() {
+  document.getElementById('ck-loading').style.display = 'none';
+  document.getElementById('ck-main').style.display   = 'block';
+
+  document.getElementById('ck-badge-tipo').textContent = _oc.tipo;
+  document.getElementById('ck-badge-prio').textContent = (_oc.prioridad||'normal').toUpperCase();
+  document.getElementById('ck-numero').textContent     = _oc.numero;
+  document.getElementById('ck-proveedor').textContent  = _oc.proveedor || 'Sin proveedor';
+  document.getElementById('ck-desc').textContent       = _oc.descripcion || '';
+  document.getElementById('ck-inspector').textContent  = _oc.inspector_nombre || 'Sin asignar';
+  document.getElementById('ck-norma').textContent      = _oc.norma_referencia || 'General';
+
+  const template = _oc.checklist_template || [];
+  // Group by cat
+  const cats = {};
+  template.forEach(it => {
+    if (!cats[it.cat]) cats[it.cat] = [];
+    cats[it.cat].push(it);
+  });
+
+  let html = '';
+  Object.entries(cats).forEach(([cat, items]) => {
+    html += `<div class="card" style="margin-bottom:14px;padding:18px 22px">
+      <div class="cat-header">📂 ${cat}</div>`;
+    items.forEach(it => {
+      html += `
+      <div class="item-row" id="row-${it.id}">
+        <div class="item-text">
+          <div>${it.item}</div>
+          <div class="item-norma">Norma: ${it.norma}</div>
+        </div>
+        <div class="radio-group">
+          ${['conforme','no_conforme','observado','n_a'].map(v => `
+            <label class="radio-opt" id="lbl-${it.id}-${v}" onclick="seleccionar('${it.id}','${v}')">
+              ${opLabel(v)}
+            </label>
+          `).join('')}
+        </div>
+      </div>`;
+    });
+    html += '</div>';
+  });
+  document.getElementById('ck-items').innerHTML = html;
+  actualizarProgreso();
+}
+
+function opLabel(v) {
+  return {conforme:'✔ Conforme',no_conforme:'✗ No Conforme',observado:'⚠ Observado',n_a:'N/A'}[v];
+}
+
+function seleccionar(itemId, valor) {
+  _respuestas[itemId] = valor;
+  // UI: deselect all then select
+  ['conforme','no_conforme','observado','n_a'].forEach(v => {
+    const lbl = document.getElementById(`lbl-${itemId}-${v}`);
+    if (lbl) { lbl.className = 'radio-opt' + (v===valor ? ` selected-${valor}` : ''); }
+  });
+  actualizarProgreso();
+}
+
+function actualizarProgreso() {
+  const template = _oc.checklist_template || [];
+  const total = template.length;
+  const done  = Object.keys(_respuestas).length;
+  const pct   = total ? Math.round(done/total*100) : 0;
+  document.getElementById('ck-prog-bar').style.width  = pct+'%';
+  document.getElementById('ck-prog-text').textContent = `${done} / ${total} ítems completados`;
+}
+
+async function enviarChecklist() {
+  const template = _oc.checklist_template || [];
+  const total    = template.length;
+  const done     = Object.keys(_respuestas).length;
+  if (done < total) {
+    const faltantes = total - done;
+    if (!confirm(`Aún faltan ${faltantes} ítem(s) sin responder. ¿Deseas enviar de todas formas?`)) return;
+  }
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true; btn.textContent = 'Procesando…';
+  try {
+    const res = await fetch(`/api/ordenes/${OC_ID}/checklist`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        respuestas:    _respuestas,
+        observaciones: document.getElementById('ck-obs').value.trim()
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error||'Error al procesar');
+    _informeId = data.informe_id;
+    mostrarResultado(data);
+  } catch(e) {
+    alert('Error: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '✔ Finalizar Inspección';
+  }
+}
+
+function mostrarResultado(data) {
+  const estados = {
+    aprobado:  {icon:'✅',title:'Inspección Aprobada',   color:'#10b981'},
+    rechazado: {icon:'❌',title:'Inspección Rechazada',  color:'#ef4444'},
+    en_espera: {icon:'⚠️', title:'En Espera — Observaciones', color:'#f59e0b'},
+  };
+  const e = estados[data.estado]||estados.aprobado;
+  document.getElementById('result-icon').textContent   = e.icon;
+  document.getElementById('result-titulo').textContent  = e.title;
+  document.getElementById('result-titulo').style.color  = e.color;
+  document.getElementById('result-sub').textContent     = `Score de calidad: ${data.score}/100`;
+  document.getElementById('result-score-num').textContent = data.score;
+  document.getElementById('result-resumen').textContent  = data.resumen;
+  // animate arc
+  const offset = 264 - (data.score/100)*264;
+  document.getElementById('result-arc').style.stroke = e.color;
+  setTimeout(() => {
+    document.getElementById('result-arc').style.strokeDashoffset = offset;
+  }, 300);
+  document.getElementById('modal-result').style.display = 'flex';
+}
+
+function verInformeResult() {
+  if (_informeId) window.open(`/informe/${_informeId}`, '_blank');
+}
+
+document.addEventListener('DOMContentLoaded', cargarOC);
+</script>
+{% endblock %}

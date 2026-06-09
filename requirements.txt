@@ -1,0 +1,28 @@
+flask>=3.0.0
+gunicorn>=21.0.0
+psycopg2-binary>=2.9.9
+python-dotenv>=1.0.0
+requests>=2.31.0
+google-cloud-storage>=2.14.0
+google-genai>=1.0.0
+
+# Seguridad
+flask-limiter>=3.5.0
+
+# PDF generation (NCR automática)
+reportlab>=4.1.0
+
+# OCR: Foto → PDF
+Pillow>=10.3.0
+pytesseract>=0.3.10
+img2pdf>=0.4.4
+
+# MCP Elastic
+elasticsearch>=9.4.0
+
+# MCP MongoDB
+pymongo>=4.0.0
+
+# Email monitor
+imap-tools>=1.0.0
+qrcode[pil]>=7.4.2

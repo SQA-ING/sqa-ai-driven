@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQA — Supervisor</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+  body { background: #0b0f12; font-family: 'Inter', sans-serif; color: #e2e8f0; display: flex; flex-direction: column; min-height: 100vh; margin: 0; }
+  
+  header { display: flex; justify-content: space-between; align-items: center; padding: 20px 40px; border-bottom: 1px solid #1e293b; background: #111823; }
+  .user-tag { font-size: 14px; color: #94a3b8; }
+  .logout { color: #f43f5e; text-decoration: none; font-weight: 600; font-size: 14px; }
+  
+  main { flex: 1; display: flex; justify-content: center; align-items: center; padding: 20px; }
+  
+  .card-container { width: 100%; max-width: 500px; background: #111823; border: 1px solid #1e293b; border-radius: 12px; padding: 32px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); }
+  .card-header { margin-bottom: 24px; }
+  .card-oc { font-size: 13px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.05em; }
+  .card-proveedor { font-size: 24px; font-weight: 700; color: #fff; margin-top: 4px; }
+  .card-proyecto { font-size: 14px; color: #94a3b8; margin-top: 2px; }
+  
+  .deviation-badge { display: inline-block; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; padding: 6px 12px; border-radius: 6px; font-weight: 700; font-size: 14px; margin-bottom: 20px; }
+  
+  .ai-box { background: #1e293b; border-left: 4px solid #10b981; padding: 16px; border-radius: 0 8px 8px 0; font-size: 15px; line-height: 1.6; color: #cbd5e1; margin-bottom: 32px; }
+  
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .btn { font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 600; padding: 14px; border: none; border-radius: 8px; cursor: pointer; transition: opacity 0.2s; }
+  .btn:hover { opacity: 0.9; }
+  .btn-approve { background: #10b981; color: #fff; }
+  .btn-reject { background: #ef4444; color: #fff; }
+  
+  .empty-state { text-align: center; color: #94a3b8; font-size: 16px; }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="user-tag"> Supervisor: <strong>{{ user_correo }}</strong></div>
+  <a href="/logout" class="logout">Cerrar Sesión</a>
+</header>
+
+<main>
+  <div id="wrapper">
+    <div class="empty-state">Cargando control de flujos...</div>
+  </div>
+</main>
+
+<script>
+let alertaActual = null;
+
+async function cargarSiguienteAlerta() {
+  const container = document.getElementById('wrapper');
+  try {
+    const res = await fetch('/api/alerta_actual');
+    alertaActual = await res.json();
+    
+    if (!alertaActual) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon"></div>
+          <h3>Todo al día</h3>
+          <p>No quedan alertas pendientes por moderar.</p>
+        </div>`;
+      return;
+    }
+    
+    container.innerHTML = `
+      <div class="card-container">
+        <div class="card-header">
+          <div class="card-oc">Orden de Compra: ${alertaActual.oc_codigo || 'N/A'}</div>
+          <div class="card-proveedor">${alertaActual.proveedor || 'Proveedor Desconocido'}</div>
+          <div class="card-proyecto"> Proyecto: ${alertaActual.proyecto || 'No asignado'}</div>
+        </div>
+        
+        <div class="deviation-badge">⚠️ Desviación: +${alertaActual.desviacion}%</div>
+        
+        <div class="ai-box">
+          <strong>Veredicto de la IA:</strong><br>
+          ${alertaActual.conclusion_ia || 'Sin observaciones.'}
+        </div>
+        
+        <div class="actions">
+          <button class="btn btn-reject" onclick="procesar('rechazada')"> Rechazar</button>
+          <button class="btn btn-approve" onclick="procesar('aprobada')"> Aprobar</button>
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    container.innerHTML = `<div class="empty-state">❌ Error de conexión con la API</div>`;
+  }
+}
+
+async function procesar(accion) {
+  if (!alertaActual) return;
+  try {
+    const res = await fetch('/api/moderar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: alertaActual.id, accion: accion })
+    });
+    const data = await res.json();
+    if (data.success) {
+      // Cargar inmediatamente el siguiente elemento con una transición limpia
+      cargarSiguienteAlerta();
+    }
+  } catch (e) {
+    alert("Error al guardar la decisión.");
+  }
+}
+
+document.addEventListener('DOMContentLoaded', cargarSiguienteAlerta);
+</script>
+</body>
+</html>

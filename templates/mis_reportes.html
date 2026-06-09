@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Mis Reportes{% endblock %}
+{% block page_title %}Mis Reportes{% endblock %}
+{% block page_subtitle %}Historial de informes enviados{% endblock %}
+
+{% block extra_styles %}
+.stat-row { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:24px; }
+.stat { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:16px 18px; }
+.stat .v { font-size:26px; font-weight:700; font-family:'JetBrains Mono',monospace; }
+.stat .l { font-size:11px; color:var(--txt3); text-transform:uppercase; letter-spacing:0.5px; margin-top:4px; }
+.flag { font-size:10px; padding:2px 5px; border-radius:3px; font-weight:700; }
+.flag-ncr{background:rgba(239,68,68,0.15);color:#f87171;} 
+.flag-stop{background:rgba(239,68,68,0.25);color:#fca5a5;}
+.flag-gantt{background:rgba(245,158,11,0.15);color:#fbbf24;}
+@media(max-width:700px){ .stat-row{grid-template-columns:repeat(2,1fr);} }
+{% endblock %}
+
+{% block content %}
+<div class="stat-row">
+  <div class="stat"><div class="v" style="color:var(--accent);" id="s-total">—</div><div class="l">Total enviados</div></div>
+  <div class="stat"><div class="v" style="color:var(--green);" id="s-aprob">—</div><div class="l">Aprobados</div></div>
+  <div class="stat"><div class="v" style="color:var(--red);" id="s-rech">—</div><div class="l">Rechazados</div></div>
+  <div class="stat"><div class="v" style="color:var(--yellow);" id="s-pend">—</div><div class="l">Pendientes</div></div>
+</div>
+
+<div class="card">
+  <div class="card-header"><span class="card-title"> Historial Completo</span></div>
+  <div style="overflow-x:auto;">
+    <table class="tbl">
+      <thead>
+        <tr><th>OC</th><th>Proveedor</th><th>Estado</th><th>Alertas</th><th>Confianza</th><th>Fecha</th></tr>
+      </thead>
+      <tbody id="tbody-mis">
+        <tr><td colspan="6" style="text-align:center;padding:30px;color:var(--txt3);">Cargando...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function chipEstado(e){
+  const m={aprobado:'<span class="chip chip-green">✓ Aprobado</span>',rechazado:'<span class="chip chip-red">✕ Rechazado</span>',en_espera:'<span class="chip chip-yellow">⏳ En Espera</span>',revision_manual:'<span class="chip chip-blue"> Revisión</span>'};
+  return m[e]||`<span class="chip">${e}</span>`;
+}
+function flags(i){
+  const f=[];
+  if(i.alerta_ncr)f.push('<span class="flag flag-ncr">NCR</span>');
+  if(i.alerta_oc_detenida)f.push('<span class="flag flag-stop">DET</span>');
+  if(i.alerta_retraso_gantt)f.push('<span class="flag flag-gantt">RET</span>');
+  return f.length?f.join(' '):'<span style="color:var(--txt3)">—</span>';
+}
+function fmt(iso){ if(!iso)return'—'; const d=new Date(iso); return d.toLocaleDateString('es-CL')+' '+d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'}); }
+
+async function cargar(){
+  const tb = document.getElementById('tbody-mis');
+  try {
+    const res  = await fetch('/api/mis-informes');
+    const data = await res.json();
+    const reps = Array.isArray(data) ? data : [];
+
+    if(!res.ok || !Array.isArray(data)){
+      tb.innerHTML=`<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--red);">Error al cargar: ${data.error||res.status}</td></tr>`;
+      return;
+    }
+
+    document.getElementById('s-total').textContent = reps.length;
+    document.getElementById('s-aprob').textContent = reps.filter(r=>r.estado==='aprobado').length;
+    document.getElementById('s-rech').textContent  = reps.filter(r=>r.estado==='rechazado').length;
+    document.getElementById('s-pend').textContent  = reps.filter(r=>['en_espera','revision_manual'].includes(r.estado)).length;
+
+    if(!reps.length){ tb.innerHTML='<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--txt3);">Aún no has enviado reportes</td></tr>'; return; }
+    tb.innerHTML=reps.map(r=>`
+      <tr style="cursor:pointer;" onclick="window.location='/'">
+        <td class="mono">${r.numero_oc||'—'}</td>
+        <td>${r.proveedor||'—'}</td>
+        <td>${chipEstado(r.estado)}</td>
+        <td>${flags(r)}</td>
+        <td class="muted">${r.confianza_gemini?(r.confianza_gemini*100).toFixed(0)+'%':'—'}</td>
+        <td class="muted">${fmt(r.fecha_procesado)}</td>
+      </tr>`).join('');
+  } catch(e) {
+    tb.innerHTML=`<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--red);">Error de conexión: ${e.message}</td></tr>`;
+  }
+}
+document.addEventListener('DOMContentLoaded', cargar);
+</script>
+{% endblock %}
