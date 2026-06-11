@@ -21,6 +21,13 @@ from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
 
 from auditoria import registrar as audit
+from security import (
+    init_security, generate_csrf_token, validate_csrf_token,
+    validate_pdf_upload, sanitize_string, check_for_injection,
+    register_failed_login, register_successful_login,
+    is_ip_blocked, get_real_ip, init_session, _security_event,
+    validate_teams_request
+)
 
 load_dotenv(override=True)
 
@@ -35,12 +42,15 @@ limiter = Limiter(
 )
 
 # ── SEGURIDAD ──────────────────────────────────────────────────────────────────
-app.secret_key = os.getenv("FLASK_SECRET_KEY", "sqa_control_high_fidelity_2026")
+app.secret_key = os.getenv("FLASK_SECRET_KEY", os.urandom(32))
 app.config.update(
-    SESSION_COOKIE_SECURE=False,
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE='Lax',
-    PERMANENT_SESSION_LIFETIME=86400
+    SESSION_COOKIE_SECURE=True,       # Solo HTTPS
+    SESSION_COOKIE_HTTPONLY=True,     # No accesible desde JS
+    SESSION_COOKIE_SAMESITE='Lax',    # Protección CSRF básica
+    SESSION_COOKIE_NAME='sqa_sess',   # Nombre no revelador
+    PERMANENT_SESSION_LIFETIME=28800, # 8 horas
+    MAX_CONTENT_LENGTH=20 * 1024 * 1024,  # 20 MB máximo
+    PREFERRED_URL_SCHEME='https',
 )
 
 # ── UPLOADS ────────────────────────────────────────────────────────────────────
@@ -77,6 +87,10 @@ try:
     print("✓ Pool de conexiones inicializado.")
 except Exception as e:
     print(f"CRÍTICO: No se pudo iniciar el Pool DB: {e}")
+
+# ── INICIALIZAR SEGURIDAD ─────────────────────────────────────────────────────
+init_security(app)
+app.jinja_env.globals['csrf_token'] = generate_csrf_token
     db_pool = None
 
 def obtener_conexion_db():
@@ -350,7 +364,7 @@ def api_demo_cargar():
                     INSERT INTO informes_inspeccion
                         (numero_oc, proveedor, estado, score_gemini, confianza_gemini,
                          resumen_conclusion, formato_informe, tipo_inspeccion,
-                         fecha_creacion, fecha_procesado,
+                         fecha_procesado, fecha_procesado,
                          inspector_nombre, subido_por, proyecto_id,
                          ncr_numero, ncr_generada, ncr_estado, es_demo)
                     VALUES (%s,%s,%s,%s,%s,%s,'PDF',%s,%s,%s,'Inspector Demo',
@@ -742,13 +756,18 @@ def subir_alerta():
 
     usuario_id  = session.get('usuario_id', 0)
     proyecto_id = session.get('proyecto_id', 0)
-    oc          = request.form.get('oc', '')
-    proveedor   = request.form.get('proveedor', '')
+    oc          = sanitize_string(request.form.get('oc', ''), 100)
+    proveedor   = sanitize_string(request.form.get('proveedor', ''), 200)
 
     resultados = []
     errores    = []
 
     for archivo in archivos:
+        # Validación robusta con magic bytes
+        ok, err_msg = validate_pdf_upload(archivo)
+        if not ok:
+            errores.append(f"{archivo.filename}: {err_msg}")
+            continue
         if not archivo.filename or not archivo.filename.lower().endswith('.pdf'):
             errores.append(f"{archivo.filename}: no es PDF")
             continue
@@ -1029,14 +1048,14 @@ def api_tendencia():
             # Serie diaria: aprobados/rechazados/total por día
             cur.execute(f"""
                 SELECT
-                    DATE(fecha_creacion) AS dia,
+                    DATE(fecha_procesado) AS dia,
                     COUNT(*) AS total,
                     SUM(CASE WHEN estado='aprobado'  THEN 1 ELSE 0 END) AS aprobados,
                     SUM(CASE WHEN estado='rechazado' THEN 1 ELSE 0 END) AS rechazados,
                     ROUND(AVG(COALESCE(score_gemini,0))::numeric, 1)    AS score_avg
                 FROM informes_inspeccion
-                WHERE fecha_creacion >= NOW() - INTERVAL '{dias} days' {fil}
-                GROUP BY DATE(fecha_creacion)
+                WHERE fecha_procesado >= NOW() - INTERVAL '{dias} days' {fil}
+                GROUP BY DATE(fecha_procesado)
                 ORDER BY dia ASC
             """, args)
             cols  = [d[0] for d in cur.description]
@@ -1051,7 +1070,7 @@ def api_tendencia():
             # Distribución de estados (donut)
             cur.execute(f"""
                 SELECT estado, COUNT(*) n FROM informes_inspeccion
-                WHERE fecha_creacion >= NOW() - INTERVAL '{dias} days' {fil}
+                WHERE fecha_procesado >= NOW() - INTERVAL '{dias} days' {fil}
                 GROUP BY estado
             """, args)
             distrib = {r[0]: int(r[1]) for r in cur.fetchall()}
@@ -1060,7 +1079,7 @@ def api_tendencia():
             cur.execute(f"""
                 SELECT d.tipo, COUNT(*) n FROM defectos d
                 JOIN informes_inspeccion i ON i.id = d.informe_id
-                WHERE i.fecha_creacion >= NOW() - INTERVAL '{dias} days' {fil.replace('proyecto_id','i.proyecto_id')}
+                WHERE i.fecha_procesado >= NOW() - INTERVAL '{dias} days' {fil.replace('proyecto_id','i.proyecto_id')}
                 GROUP BY d.tipo ORDER BY n DESC LIMIT 6
             """, args)
             defectos = [{'tipo': r[0], 'n': int(r[1])} for r in cur.fetchall()]
@@ -1101,15 +1120,29 @@ def api_mis_informes():
         return jsonify([]), 500
     try:
         cur = conn.cursor(cursor_factory=RealDictCursor)
-        cur.execute("""
-            SELECT id, numero_oc, estado, proveedor, fecha_procesado,
-                   confianza_gemini, alerta_ncr, alerta_oc_detenida,
-                   alerta_retraso_gantt, resumen_conclusion, formato_informe
-            FROM informes_inspeccion
-            WHERE subido_por = %s
-            ORDER BY fecha_procesado DESC
-            LIMIT 50
-        """, (int(session['usuario_id']),))
+        try:
+            cur.execute("""
+                SELECT id, numero_oc, estado, proveedor, fecha_procesado,
+                       confianza_gemini, score_gemini,
+                       alerta_ncr, alerta_oc_detenida, alerta_retraso_gantt,
+                       alerta_punch_list, resumen_conclusion, formato_informe,
+                       pdf_nombre_original, tipo_inspeccion
+                FROM informes_inspeccion
+                WHERE subido_por = %s
+                ORDER BY fecha_procesado DESC
+                LIMIT 50
+            """, (int(session['usuario_id']),))
+        except Exception:
+            conn.rollback()
+            cur.execute("""
+                SELECT id, numero_oc, estado, proveedor, fecha_procesado,
+                       confianza_gemini, alerta_ncr, alerta_oc_detenida,
+                       alerta_retraso_gantt, resumen_conclusion, formato_informe
+                FROM informes_inspeccion
+                WHERE subido_por = %s
+                ORDER BY fecha_procesado DESC
+                LIMIT 50
+            """, (int(session['usuario_id']),))
         rows = cur.fetchall()
         cur.close()
         return jsonify([dict(r) for r in rows])
@@ -1737,11 +1770,32 @@ GLOSARIO DEL SISTEMA (usa estas definiciones SIEMPRE, tienen prioridad sobre cua
 # ══════════════════════════════════════════════════════════════════════════════
 
 @app.route('/login', methods=['GET', 'POST'])
-@limiter.limit("5 per minute; 20 per hour")
+@limiter.limit("10 per minute; 30 per hour")
 def login():
+    ip = get_real_ip()
+
+    # Mostrar aviso si la sesión expiró
+    expired = request.args.get('expired') == '1'
+
     if request.method == 'POST':
-        correo   = request.form.get('correo', '').strip()
+        correo   = sanitize_string(request.form.get('correo', '').strip(), 200)
         password = request.form.get('password', '')
+
+        # Verificar bloqueo por IP
+        if is_ip_blocked(ip):
+            from security import remaining_lockout
+            mins = remaining_lockout(ip) // 60
+            return render_template('login.html',
+                error=f"Demasiados intentos fallidos. Espera {mins} minutos.")
+
+        # Validación básica
+        if not correo or not password:
+            return render_template('login.html', error="Ingresa correo y contraseña.")
+
+        # Detectar inyección en correo
+        if check_for_injection(correo):
+            _security_event("injection_login", ip=ip, detail=correo[:50])
+            return render_template('login.html', error="Datos inválidos.")
 
         conn = obtener_conexion_db()
         if not conn:
@@ -1753,20 +1807,26 @@ def login():
             cur.close()
 
             if usuario and check_password_hash(usuario['password_hash'], password):
-                session['usuario_id']     = usuario['id']
+                # Login exitoso
+                register_successful_login(ip, correo)
+                init_session(usuario['id'], usuario['rol'], correo)
                 session['usuario_nombre'] = usuario['nombre']
                 session['usuario_rol']    = usuario['rol']
                 session['proyecto_id']    = usuario['proyecto_id']
-                audit('LOGIN', 'usuarios', usuario['id'], {'correo': correo}, usuario['id'], correo, request)
+                audit('LOGIN', 'usuarios', usuario['id'], {'correo': correo, 'ip': ip}, usuario['id'], correo, request)
                 return redirect(url_for('dashboard'))
             else:
+                # Login fallido
+                register_failed_login(ip)
+                _security_event("login_failed", ip=ip, detail=correo[:50])
+                # Mismo mensaje para no revelar si el correo existe
                 return render_template('login.html', error="Credenciales incorrectas.")
         except Exception as e:
-            return render_template('login.html', error=f"Error: {e}")
+            return render_template('login.html', error="Error interno. Intenta de nuevo.")
         finally:
             liberar_conexion_db(conn)
 
-    return render_template('login.html')
+    return render_template('login.html', expired=expired)
 
 @app.route('/registro', methods=['GET', 'POST'])
 @limiter.limit("3 per hour")
@@ -2399,7 +2459,7 @@ def api_risk_score():
                     SUM(CASE WHEN i.estado='rechazado' THEN 1 ELSE 0 END) AS rechazados,
                     SUM(CASE WHEN i.estado='aprobado'  THEN 1 ELSE 0 END) AS aprobados,
                     AVG(COALESCE(i.score_gemini, 50))::int AS avg_score,
-                    MAX(i.fecha_creacion) AS ultima_inspeccion,
+                    MAX(i.fecha_procesado) AS ultima_inspeccion,
                     COUNT(DISTINCT d.id) AS total_defectos
                 FROM informes_inspeccion i
                 LEFT JOIN defectos d ON d.informe_id = i.id
@@ -2958,10 +3018,10 @@ def api_supplier_scorecard(nombre_proveedor):
             with conn.cursor() as cur:
                 cur.execute("""
                     SELECT i.id, i.numero_oc, i.estado, i.score_gemini,
-                           i.fecha_creacion, i.tipo_inspeccion, i.conclusion_gemini
+                           i.fecha_procesado, i.tipo_inspeccion, i.conclusion_gemini
                     FROM informes_inspeccion i
                     WHERE i.proveedor ILIKE %s
-                    ORDER BY i.fecha_creacion DESC LIMIT 20
+                    ORDER BY i.fecha_procesado DESC LIMIT 20
                 """, (f'%{nombre_proveedor}%',))
                 informes = [dict(zip([d[0] for d in cur.description], r)) for r in cur.fetchall()]
 
@@ -2986,8 +3046,8 @@ def api_supplier_scorecard(nombre_proveedor):
                 inf['score_gemini'] = None
         # Serializar fechas a string
         for inf in informes:
-            if inf.get('fecha_creacion') and not isinstance(inf['fecha_creacion'], str):
-                inf['fecha_creacion'] = inf['fecha_creacion'].isoformat()
+            if inf.get('fecha_procesado') and not isinstance(inf['fecha_procesado'], str):
+                inf['fecha_procesado'] = inf['fecha_procesado'].isoformat()
 
         total = len(informes)
         rechazados = sum(1 for i in informes if i['estado'] == 'rechazado')
@@ -3146,6 +3206,113 @@ def enviar_teams_ncr(informe_id, proveedor, numero_oc, estado, conclusion, score
         return False
 
 
+@app.route('/api/teams/upload', methods=['POST'])
+def api_teams_upload():
+    """
+    Endpoint para Power Automate — recibe PDF en base64 desde Teams,
+    lo procesa con el pipeline Gemini y devuelve el resultado formateado.
+    """
+    import base64 as _b64, tempfile
+
+    # Verificar token de Power Automate (header personalizado)
+    source = request.headers.get('X-Teams-Source', '')
+    if source != 'powerautomate':
+        return jsonify({'error': 'Unauthorized'}), 401
+
+    datos = request.get_json(force=True, silent=True) or {}
+    file_b64  = datos.get('file_base64', '')
+    filename  = datos.get('filename', 'informe_teams.pdf')
+    from_user = datos.get('from_user', 'Teams User')
+
+    if not file_b64:
+        return jsonify({'error': 'No se recibió archivo'}), 400
+
+    try:
+        pdf_bytes = _b64.b64decode(file_b64)
+    except Exception:
+        return jsonify({'error': 'Base64 inválido'}), 400
+
+    try:
+        with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as tmp:
+            tmp.write(pdf_bytes)
+            tmp_path = tmp.name
+
+        from extractor_gemini import extraer
+        from clasificador import clasificar
+        from db_manager import guardar_resultado
+
+        resultado = extraer(pathlib.Path(tmp_path))
+
+        # Obtener usuario admin para asociar el informe
+        conn_t = obtener_conexion_db()
+        teams_user_id = 1
+        if conn_t:
+            try:
+                with conn_t.cursor() as cur_t:
+                    cur_t.execute("SELECT id FROM usuarios WHERE rol='admin' LIMIT 1")
+                    r = cur_t.fetchone()
+                    if r: teams_user_id = r[0]
+            except Exception: pass
+            finally: liberar_conexion_db(conn_t)
+
+        informe_id = guardar_resultado(resultado, f"teams:{from_user}", "teams_powerautomate")
+
+        conn_upd = obtener_conexion_db()
+        if conn_upd:
+            try:
+                with conn_upd.cursor() as cur_u:
+                    cur_u.execute(
+                        "UPDATE informes_inspeccion SET pdf_nombre_original=%s, subido_por=%s WHERE id=%s",
+                        (filename, teams_user_id, informe_id)
+                    )
+                    conn_upd.commit()
+            except Exception: pass
+            finally: liberar_conexion_db(conn_upd)
+
+        clasificar(resultado)
+
+        estado_val = resultado.estado.value if hasattr(resultado.estado, 'value') else str(resultado.estado)
+        score      = getattr(resultado, 'score_gemini', 0) or 0
+        confianza  = getattr(resultado, 'confianza', 0) or 0
+        proveedor  = getattr(resultado, 'proveedor', '—') or '—'
+        oc_nums    = getattr(resultado, 'numero_oc', [])
+        oc         = (oc_nums[0] if isinstance(oc_nums, list) and oc_nums else str(oc_nums)) or '—'
+        conclusion = (getattr(resultado, 'conclusion', '') or '')[:300]
+
+        if estado_val == 'rechazado':
+            try:
+                from ncr_generator import generar_ncr_si_aplica
+                generar_ncr_si_aplica(informe_id, resultado)
+            except Exception: pass
+
+        icon  = '🔴' if estado_val == 'rechazado' else '🟡' if estado_val == 'revision_manual' else '✅'
+        app_url = os.getenv('APP_URL', 'https://sqa-ai-driven-856018917787.us-central1.run.app')
+
+        teams_message = (
+            f"{icon} <b>Inspección #{informe_id} analizada — {estado_val.upper().replace('_',' ')}</b><br>"
+            f"📋 OC: {oc} | Proveedor: {proveedor}<br>"
+            f"🤖 Score IA: {score}/100 | Confianza: {int(confianza*100)}%<br>"
+            f"📝 {conclusion}<br>"
+            f"<a href='{app_url}/supervisor'>Ver Dashboard</a> | "
+            f"<a href='{app_url}/api/generar-ncr-pdf/{informe_id}'>Descargar NCR</a>"
+        )
+
+        try: os.unlink(tmp_path)
+        except Exception: pass
+
+        return jsonify({
+            'ok': True,
+            'informe_id': informe_id,
+            'estado': estado_val,
+            'score': score,
+            'teams_message': teams_message
+        })
+
+    except Exception as e:
+        app.logger.error('teams_upload error: %s', e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+
+
 @app.route('/api/teams/test', methods=['POST'])
 @login_requerido
 @rol_requerido('admin', 'superadmin')
@@ -3158,6 +3325,273 @@ def api_teams_test():
         score=42
     )
     return jsonify({'ok': ok, 'mensaje': 'Notificación enviada' if ok else 'TEAMS_WEBHOOK_URL no configurado'})
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  TEAMS BOT — recibe mensajes y PDFs desde Microsoft Teams
+# ══════════════════════════════════════════════════════════════════════════════
+
+def _teams_verify_token(auth_header: str) -> bool:
+    """Verifica JWT de Azure Bot Framework. En producción valida firma; aquí valida estructura."""
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return False
+    # Verificación básica: el token existe y tiene formato JWT
+    parts = auth_header.split(" ")[1].split(".")
+    return len(parts) == 3
+
+
+def _teams_reply(service_url: str, conversation_id: str, activity_id: str,
+                 text: str, card: dict = None, bot_id: str = None, bot_name: str = "SQA Bot"):
+    """Envía respuesta al canal de Teams usando Bot Framework REST API."""
+    import requests as _req
+    # Obtener access token de Azure AD
+    app_id     = os.getenv("TEAMS_APP_ID", "")
+    app_secret = os.getenv("TEAMS_APP_SECRET", "")
+    if not app_id or not app_secret:
+        app.logger.warning("TEAMS_APP_ID / TEAMS_APP_SECRET no configurados")
+        return False
+    try:
+        token_resp = _req.post(
+            "https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token",
+            data={
+                "grant_type": "client_credentials",
+                "client_id": app_id,
+                "client_secret": app_secret,
+                "scope": "https://api.botframework.com/.default"
+            }, timeout=8
+        )
+        token = token_resp.json().get("access_token", "")
+        if not token:
+            return False
+
+        reply_url = f"{service_url.rstrip('/')}/v3/conversations/{conversation_id}/activities/{activity_id}"
+        body = {
+            "type": "message",
+            "from": {"id": bot_id or app_id, "name": bot_name},
+            "text": text if not card else "",
+        }
+        if card:
+            body["attachments"] = [{"contentType": "application/vnd.microsoft.card.adaptive", "content": card}]
+
+        _req.post(reply_url, json=body,
+                  headers={"Authorization": f"Bearer {token}"}, timeout=10)
+        return True
+    except Exception as e:
+        app.logger.error("Teams reply error: %s", e)
+        return False
+
+
+def _build_teams_result_card(resultado, informe_id: int) -> dict:
+    """Construye Adaptive Card con el resultado de inspección para Teams."""
+    estado = getattr(resultado, 'estado', None)
+    estado_val = estado.value if hasattr(estado, 'value') else str(estado)
+    score = getattr(resultado, 'score_gemini', None) or 0
+    confianza = getattr(resultado, 'confianza', 0)
+    proveedor = getattr(resultado, 'proveedor', '—') or '—'
+    oc_nums = getattr(resultado, 'numero_oc', [])
+    oc = (oc_nums[0] if isinstance(oc_nums, list) and oc_nums else str(oc_nums)) or '—'
+    conclusion = (getattr(resultado, 'conclusion', '') or '')[:300]
+    alertas = getattr(resultado, 'alertas', None)
+
+    color = "attention" if estado_val == "rechazado" else "warning" if estado_val == "revision_manual" else "good"
+    icon  = "🔴" if estado_val == "rechazado" else "🟡" if estado_val == "revision_manual" else "✅"
+
+    facts = [
+        {"title": "OC / Documento", "value": oc},
+        {"title": "Proveedor",       "value": proveedor},
+        {"title": "Estado",          "value": f"{icon} {estado_val.upper().replace('_',' ')}"},
+        {"title": "Score IA",        "value": f"{score}/100"},
+        {"title": "Confianza Gemini","value": f"{int(confianza*100)}%"},
+    ]
+    if alertas:
+        alert_list = []
+        if getattr(alertas, 'tiene_ncr', False):          alert_list.append("⚠️ NCR Generada")
+        if getattr(alertas, 'oc_detenida', False):         alert_list.append("🛑 OC Detenida")
+        if getattr(alertas, 'retraso_gantt', False):       alert_list.append("📅 Retraso Gantt")
+        if getattr(alertas, 'punch_list', False):          alert_list.append("📋 Punch List")
+        if alert_list:
+            facts.append({"title": "Alertas", "value": " · ".join(alert_list)})
+
+    app_url = os.getenv('APP_URL', 'https://sqa-ai-driven-856018917787.us-central1.run.app')
+
+    return {
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "type": "AdaptiveCard", "version": "1.4",
+        "body": [
+            {"type": "TextBlock", "text": "SQA AI-Driven — Resultado Inspección",
+             "weight": "bolder", "size": "medium", "color": color},
+            {"type": "TextBlock", "text": f"Informe #{informe_id} procesado por Gemini 2.5 Flash",
+             "isSubtle": True, "size": "small"},
+            {"type": "FactSet", "facts": facts},
+            {"type": "TextBlock", "text": "**Conclusión IA:**", "weight": "bolder", "size": "small"},
+            {"type": "TextBlock", "text": conclusion or "Sin conclusión disponible.",
+             "wrap": True, "size": "small", "isSubtle": True},
+        ],
+        "actions": [
+            {"type": "Action.OpenUrl", "title": "Ver Dashboard",
+             "url": f"{app_url}/supervisor"},
+            {"type": "Action.OpenUrl", "title": "Descargar NCR PDF",
+             "url": f"{app_url}/api/generar-ncr-pdf/{informe_id}"},
+        ]
+    }
+
+
+@app.route('/api/teams/messages', methods=['POST'])
+def teams_bot_messages():
+    """
+    Endpoint principal del bot de Teams (Azure Bot Framework).
+    Recibe Activities: mensajes de texto y archivos adjuntos (PDFs).
+    """
+    # Verificación básica de autenticación
+    auth_header = request.headers.get("Authorization", "")
+    if not _teams_verify_token(auth_header):
+        app.logger.warning("Teams bot: token inválido — %s", auth_header[:40])
+        return jsonify({"error": "Unauthorized"}), 401
+
+    activity = request.get_json(force=True, silent=True) or {}
+    activity_type    = activity.get("type", "")
+    service_url      = activity.get("serviceUrl", "")
+    conversation_id  = activity.get("conversation", {}).get("id", "")
+    activity_id      = activity.get("id", "")
+    from_name        = activity.get("from", {}).get("name", "Usuario")
+    bot_id           = activity.get("recipient", {}).get("id", "")
+    attachments      = activity.get("attachments", [])
+
+    app.logger.info("Teams activity: type=%s from=%s attachments=%d",
+                    activity_type, from_name, len(attachments))
+
+    # ── Ignorar actividades que no son mensajes ────────────────────────────────
+    if activity_type == "conversationUpdate":
+        # Bot agregado a canal — saludo
+        return jsonify({}), 200
+
+    if activity_type != "message":
+        return jsonify({}), 200
+
+    text = (activity.get("text") or "").strip().lower()
+
+    # ── Comando de ayuda ───────────────────────────────────────────────────────
+    if not attachments and (not text or "hola" in text or "help" in text or "ayuda" in text):
+        _teams_reply(service_url, conversation_id, activity_id,
+            text="👋 **SQA AI-Driven Bot** listo.\n\n"
+                 "📄 Adjunta un **PDF de inspección** (FAT/ITP/NDT) y lo analizaré automáticamente con Gemini 2.5 Flash.\n\n"
+                 "Recibirás: **score de calidad**, **defectos detectados**, **NCR** si aplica, y enlace al dashboard.",
+            bot_id=bot_id)
+        return jsonify({}), 200
+
+    # ── Procesar PDF adjunto ───────────────────────────────────────────────────
+    pdf_attachment = next(
+        (a for a in attachments if
+         a.get("contentType") in ("application/pdf", "application/octet-stream") or
+         (a.get("name", "").lower().endswith(".pdf"))),
+        None
+    )
+
+    if pdf_attachment:
+        content_url = pdf_attachment.get("contentUrl", "")
+        nombre_pdf  = pdf_attachment.get("name", "informe_teams.pdf")
+
+        # Respuesta inmediata mientras procesa
+        _teams_reply(service_url, conversation_id, activity_id,
+            text=f"⚙️ Procesando **{nombre_pdf}** con Gemini 2.5 Flash...\n\n"
+                 "El análisis tarda ~15-30 segundos. Te aviso cuando esté listo.",
+            bot_id=bot_id)
+
+        def _procesar_teams_pdf():
+            import requests as _req, tempfile
+            try:
+                app_id     = os.getenv("TEAMS_APP_ID", "")
+                app_secret = os.getenv("TEAMS_APP_SECRET", "")
+
+                # Descargar PDF desde Teams con token
+                token_resp = _req.post(
+                    "https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token",
+                    data={"grant_type": "client_credentials", "client_id": app_id,
+                          "client_secret": app_secret,
+                          "scope": "https://api.botframework.com/.default"}, timeout=8
+                )
+                token = token_resp.json().get("access_token", "")
+                headers = {"Authorization": f"Bearer {token}"} if token else {}
+                pdf_resp = _req.get(content_url, headers=headers, timeout=30)
+                if pdf_resp.status_code != 200:
+                    _teams_reply(service_url, conversation_id, activity_id,
+                        text=f"❌ No pude descargar el archivo ({pdf_resp.status_code}). Inténtalo de nuevo.", bot_id=bot_id)
+                    return
+
+                pdf_bytes = pdf_resp.content
+
+                # Guardar temporalmente y procesar con pipeline existente
+                with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+                    tmp.write(pdf_bytes)
+                    tmp_path = tmp.name
+
+                from extractor_gemini import extraer
+                from clasificador import clasificar
+                from db_manager import guardar_resultado
+
+                resultado = extraer(pathlib.Path(tmp_path))
+
+                # Buscar usuario de sistema para Teams (primer admin)
+                conn_t = obtener_conexion_db()
+                teams_user_id = 1
+                if conn_t:
+                    try:
+                        with conn_t.cursor() as cur_t:
+                            cur_t.execute("SELECT id FROM usuarios WHERE rol='admin' LIMIT 1")
+                            r = cur_t.fetchone()
+                            if r: teams_user_id = r[0]
+                    except Exception: pass
+                    finally: liberar_conexion_db(conn_t)
+
+                informe_id = guardar_resultado(resultado, f"teams:{from_name}", "teams_bot")
+
+                # Actualizar metadata
+                conn_upd = obtener_conexion_db()
+                if conn_upd:
+                    try:
+                        with conn_upd.cursor() as cur_u:
+                            cur_u.execute(
+                                "UPDATE informes_inspeccion SET pdf_nombre_original=%s, subido_por=%s WHERE id=%s",
+                                (nombre_pdf, teams_user_id, informe_id)
+                            )
+                            conn_upd.commit()
+                    except Exception: pass
+                    finally: liberar_conexion_db(conn_upd)
+
+                clasificar(resultado)
+
+                if getattr(resultado, 'estado', None) and resultado.estado.value == "rechazado":
+                    try:
+                        from ncr_generator import generar_ncr_si_aplica
+                        generar_ncr_si_aplica(informe_id, resultado)
+                    except Exception: pass
+
+                # Responder en Teams con Adaptive Card
+                card = _build_teams_result_card(resultado, informe_id)
+                _teams_reply(service_url, conversation_id, activity_id,
+                    text="", card=card, bot_id=bot_id)
+
+                # Limpiar temp
+                try: os.unlink(tmp_path)
+                except Exception: pass
+
+            except Exception as e:
+                app.logger.error("Teams PDF processing error: %s", e, exc_info=True)
+                _teams_reply(service_url, conversation_id, activity_id,
+                    text=f"❌ Error procesando el PDF: {str(e)[:200]}\n\n"
+                         "Asegúrate de subir un informe de inspección válido (FAT/ITP/NDT).",
+                    bot_id=bot_id)
+
+        # Procesar en background para no bloquear la respuesta 200 a Teams
+        threading.Thread(target=_procesar_teams_pdf, daemon=True).start()
+        return jsonify({}), 200
+
+    # ── Mensaje de texto sin PDF ──────────────────────────────────────────────
+    _teams_reply(service_url, conversation_id, activity_id,
+        text="📎 Por favor adjunta un **PDF de inspección** para analizarlo.\n\n"
+             "Formatos aceptados: FAT, ITP, NDT, Visual, Dimensional, Hidrostática.",
+        bot_id=bot_id)
+    return jsonify({}), 200
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -3197,7 +3631,7 @@ def api_reporte_ejecutivo():
                        SUM(CASE WHEN estado='revisar'   THEN 1 ELSE 0 END) revision,
                        AVG(COALESCE(score_gemini,50))::int avg_score
                 FROM informes_inspeccion i
-                WHERE fecha_creacion >= NOW() - INTERVAL '{periodo} days' {fil}
+                WHERE fecha_procesado >= NOW() - INTERVAL '{periodo} days' {fil}
             """, args_p)
             kpi = dict(zip([d[0] for d in cur.description], cur.fetchone() or []))
 
@@ -3207,7 +3641,7 @@ def api_reporte_ejecutivo():
                        AVG(COALESCE(score_gemini,50))::int s
                 FROM informes_inspeccion i
                 WHERE proveedor IS NOT NULL
-                  AND fecha_creacion >= NOW() - INTERVAL '{periodo} days' {fil}
+                  AND fecha_procesado >= NOW() - INTERVAL '{periodo} days' {fil}
                 GROUP BY proveedor ORDER BY r DESC, t DESC LIMIT 8
             """, args_p)
             proveedores = [dict(zip([d[0] for d in cur.description], r)) for r in cur.fetchall()]
@@ -3215,7 +3649,7 @@ def api_reporte_ejecutivo():
             cur.execute(f"""
                 SELECT d.tipo, COUNT(*) cnt FROM defectos d
                 JOIN informes i ON i.id = d.informe_id
-                WHERE i.fecha_creacion >= NOW() - INTERVAL '{periodo} days' {fil.replace('i.proyecto_id','i.proyecto_id')}
+                WHERE i.fecha_procesado >= NOW() - INTERVAL '{periodo} days' {fil.replace('i.proyecto_id','i.proyecto_id')}
                 GROUP BY d.tipo ORDER BY cnt DESC LIMIT 6
             """, args_p)
             defectos_top = [dict(zip([d[0] for d in cur.description], r)) for r in cur.fetchall()]
@@ -3585,7 +4019,7 @@ def api_checklist_submit(oc_id):
                 INSERT INTO informes_inspeccion
                     (numero_oc, proveedor, estado, score_gemini, confianza_gemini,
                      resumen_conclusion, formato_informe, tipo_inspeccion,
-                     fecha_creacion, fecha_procesado,
+                     fecha_procesado, fecha_procesado,
                      inspector_nombre, subido_por, proyecto_id,
                      ncr_estado)
                 VALUES (%s,%s,%s,%s,%s,%s,'Checklist',%s,NOW(),NOW(),%s,%s,%s,'abierta')

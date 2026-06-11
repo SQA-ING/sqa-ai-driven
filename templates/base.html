@@ -689,7 +689,7 @@
     applyTranslations();
     if(typeof renderUsuarios==='function') renderUsuarios();
     if(typeof renderProyectos==='function') renderProyectos();
-    if(typeof renderTabla==='function' && typeof _todos!=='undefined') renderTabla(_todos);
+    if(typeof renderTabla==='function' && typeof _todos!=='undefined' && _todos.length > 0) renderTabla(_todos);
     if(typeof cargarAlertas==='function') cargarAlertas();
     if(typeof cargarProveedores==='function') cargarProveedores();
   }

@@ -1,0 +1,150 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_teams": {
+        "runtimeSource": "embedded",
+        "connection": {},
+        "api": { "name": "shared_teams" }
+      },
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {},
+        "api": { "name": "shared_sharepointonline" }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": { "defaultValue": {}, "type": "Object" },
+        "$authentication": { "defaultValue": {}, "type": "SecureObject" }
+      },
+      "triggers": {
+        "When_a_new_message_is_added_to_a_channel": {
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams",
+              "connectionName": "shared_teams",
+              "operationId": "SubscribeToNewMessageInChannelV3"
+            },
+            "parameters": {
+              "teamId": "REEMPLAZAR_CON_TEAM_ID",
+              "channelId": "REEMPLAZAR_CON_CHANNEL_ID"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Check_if_message_has_attachments": {
+          "type": "If",
+          "expression": {
+            "and": [{
+              "greater": [
+                "@length(triggerOutputs()?['body/attachments'])",
+                0
+              ]
+            }]
+          },
+          "actions": {
+            "For_each_attachment": {
+              "type": "Foreach",
+              "foreach": "@triggerOutputs()?['body/attachments']",
+              "actions": {
+                "Check_if_PDF": {
+                  "type": "If",
+                  "expression": {
+                    "and": [{
+                      "endsWith": [
+                        "@toLower(items('For_each_attachment')?['name'])",
+                        ".pdf"
+                      ]
+                    }]
+                  },
+                  "actions": {
+                    "Post_processing_message": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams",
+                          "connectionName": "shared_teams",
+                          "operationId": "PostMessageToConversation"
+                        },
+                        "parameters": {
+                          "poster": "Flow bot",
+                          "location": "Channel",
+                          "body/recipient/groupId": "REEMPLAZAR_CON_TEAM_ID",
+                          "body/recipient/channelId": "REEMPLAZAR_CON_CHANNEL_ID",
+                          "body/messageBody": "<p>⚙️ <b>SQA AI-Driven</b> procesando <b>@{items('For_each_attachment')?['name']}</b> con Gemini 2.5 Flash...<br>El análisis tarda ~20 segundos.</p>"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    },
+                    "Get_file_content": {
+                      "type": "OpenApiConnection",
+                      "runAfter": { "Post_processing_message": ["Succeeded"] },
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams",
+                          "connectionName": "shared_teams",
+                          "operationId": "GetFileContent"
+                        },
+                        "parameters": {
+                          "teamId": "REEMPLAZAR_CON_TEAM_ID",
+                          "driveId": "@items('For_each_attachment')?['driveId']",
+                          "fileId": "@items('For_each_attachment')?['fileId']"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    },
+                    "Call_SQA_API": {
+                      "type": "Http",
+                      "runAfter": { "Get_file_content": ["Succeeded"] },
+                      "inputs": {
+                        "method": "POST",
+                        "uri": "https://sqa-ai-driven-856018917787.us-central1.run.app/api/teams/upload",
+                        "headers": {
+                          "Content-Type": "application/json",
+                          "X-Teams-Source": "powerautomate"
+                        },
+                        "body": {
+                          "filename": "@items('For_each_attachment')?['name']",
+                          "file_base64": "@{base64(outputs('Get_file_content')?['body'])}",
+                          "from_user": "@triggerOutputs()?['body/from/displayName']",
+                          "channel_id": "REEMPLAZAR_CON_CHANNEL_ID",
+                          "team_id": "REEMPLAZAR_CON_TEAM_ID"
+                        }
+                      }
+                    },
+                    "Post_result_to_Teams": {
+                      "type": "OpenApiConnection",
+                      "runAfter": { "Call_SQA_API": ["Succeeded", "Failed"] },
+                      "inputs": {
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams",
+                          "connectionName": "shared_teams",
+                          "operationId": "PostMessageToConversation"
+                        },
+                        "parameters": {
+                          "poster": "Flow bot",
+                          "location": "Channel",
+                          "body/recipient/groupId": "REEMPLAZAR_CON_TEAM_ID",
+                          "body/recipient/channelId": "REEMPLAZAR_CON_CHANNEL_ID",
+                          "body/messageBody": "@{if(equals(outputs('Call_SQA_API')['statusCode'], 200), body('Call_SQA_API')?['teams_message'], '❌ Error procesando el PDF. Intenta nuevamente.')}"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  },
+                  "else": { "actions": {} }
+                }
+              }
+            }
+          },
+          "else": { "actions": {} }
+        }
+      }
+    }
+  }
+}

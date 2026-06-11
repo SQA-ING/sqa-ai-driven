@@ -1,0 +1,58 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.17",
+  "version": "1.0.0",
+  "id": "e4779f5c-70ec-4e3c-bee0-da52604a3d23",
+  "packageName": "com.sqaingenieros.aibot",
+  "developer": {
+    "name": "SQA Ingenieros",
+    "websiteUrl": "https://sqaingenieros.com",
+    "privacyUrl": "https://sqaingenieros.com/privacy",
+    "termsOfUseUrl": "https://sqaingenieros.com/terms"
+  },
+  "name": {
+    "short": "SQA AI-Driven",
+    "full": "SQA AI-Driven — Inspección Minera Inteligente"
+  },
+  "description": {
+    "short": "Análisis de informes de inspección con IA",
+    "full": "Bot multiagente de IA para analizar informes de inspección de Órdenes de Compra en proyectos mineros. Sube un PDF y obtén diagnóstico inmediato con normativas aplicables."
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "accentColor": "#1a3a5c",
+  "bots": [
+    {
+      "botId": "e4779f5c-70ec-4e3c-bee0-da52604a3d23",
+      "scopes": ["personal", "team", "groupchat"],
+      "supportsFiles": true,
+      "isNotificationOnly": false,
+      "commandLists": [
+        {
+          "scopes": ["personal", "team", "groupchat"],
+          "commands": [
+            {
+              "title": "ayuda",
+              "description": "Muestra cómo usar el bot SQA AI-Driven"
+            },
+            {
+              "title": "estado",
+              "description": "Ver últimos informes procesados"
+            },
+            {
+              "title": "normas",
+              "description": "Consultar normativas de inspección disponibles"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "permissions": ["identity", "messageTeamMembers"],
+  "validDomains": [
+    "sqa-ai-driven-856018917787.us-central1.run.app",
+    "sqaingenieros.com"
+  ]
+}

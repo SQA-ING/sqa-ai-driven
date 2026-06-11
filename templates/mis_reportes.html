@@ -37,6 +37,47 @@
     </table>
   </div>
 </div>
+<!-- ── Detail Modal ─────────────────────────────────── -->
+<div id="det-modal-bg" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);align-items:center;justify-content:center;" onclick="cerrarDetalle(event)">
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;width:min(600px,94vw);max-height:88vh;overflow-y:auto;padding:28px 28px 24px;" onclick="event.stopPropagation()">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;">
+      <div>
+        <div id="det-numero" style="font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--accent);margin-bottom:4px;"></div>
+        <div id="det-proveedor" style="font-size:18px;font-weight:700;"></div>
+      </div>
+      <button onclick="cerrarDetalle()" style="background:none;border:none;color:var(--txt3);font-size:20px;cursor:pointer;padding:0 4px;">✕</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;">
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;">
+        <div style="font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Estado</div>
+        <div id="det-estado"></div>
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;">
+        <div style="font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Score / Confianza</div>
+        <div id="det-confianza" style="font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace;"></div>
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;">
+        <div style="font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Fecha</div>
+        <div id="det-fecha" style="font-size:13px;"></div>
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;">
+        <div style="font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Alertas</div>
+        <div id="det-alertas"></div>
+      </div>
+    </div>
+
+    <div id="det-resumen-wrap" style="background:var(--bg3);border-radius:8px;padding:14px;margin-bottom:16px;display:none;">
+      <div style="font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Conclusión Gemini</div>
+      <div id="det-resumen" style="font-size:13px;line-height:1.6;color:var(--txt2);"></div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a id="det-pdf-link" href="#" target="_blank" style="display:none;padding:8px 16px;background:var(--accent);color:#fff;border-radius:6px;font-size:13px;font-weight:600;text-decoration:none;">⬇ Descargar PDF</a>
+      <a href="/trabajador" style="padding:8px 16px;background:var(--bg3);border:1px solid var(--border);color:var(--txt2);border-radius:6px;font-size:13px;font-weight:600;text-decoration:none;">+ Nuevo Reporte</a>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -50,6 +91,7 @@ function flags(i){
   if(i.alerta_ncr)f.push('<span class="flag flag-ncr">NCR</span>');
   if(i.alerta_oc_detenida)f.push('<span class="flag flag-stop">DET</span>');
   if(i.alerta_retraso_gantt)f.push('<span class="flag flag-gantt">RET</span>');
+  if(i.alerta_punch_list)f.push('<span class="flag" style="background:rgba(139,92,246,0.15);color:#a78bfa;">PL</span>');
   return f.length?f.join(' '):'<span style="color:var(--txt3)">—</span>';
 }
 function fmt(iso){ if(!iso)return'—'; const d=new Date(iso); return d.toLocaleDateString('es-CL')+' '+d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'}); }
@@ -60,6 +102,7 @@ async function cargar(){
     const res  = await fetch('/api/mis-informes');
     const data = await res.json();
     const reps = Array.isArray(data) ? data : [];
+    _misReps = reps;
 
     if(!res.ok || !Array.isArray(data)){
       tb.innerHTML=`<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--red);">Error al cargar: ${data.error||res.status}</td></tr>`;
@@ -73,8 +116,8 @@ async function cargar(){
 
     if(!reps.length){ tb.innerHTML='<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--txt3);">Aún no has enviado reportes</td></tr>'; return; }
     tb.innerHTML=reps.map(r=>`
-      <tr style="cursor:pointer;" onclick="window.location='/'">
-        <td class="mono">${r.numero_oc||'—'}</td>
+      <tr style="cursor:pointer;" onclick="abrirDetalle(${r.id})">
+        <td class="mono" style="color:var(--accent);font-weight:700;">${r.numero_oc||'—'}</td>
         <td>${r.proveedor||'—'}</td>
         <td>${chipEstado(r.estado)}</td>
         <td>${flags(r)}</td>
@@ -85,6 +128,42 @@ async function cargar(){
     tb.innerHTML=`<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--red);">Error de conexión: ${e.message}</td></tr>`;
   }
 }
+let _misReps = [];
+
+function abrirDetalle(id){
+  const r = _misReps.find(x=>x.id===id);
+  if(!r) return;
+  document.getElementById('det-numero').textContent = r.numero_oc || '—';
+  document.getElementById('det-proveedor').textContent = r.proveedor || 'Sin proveedor';
+  document.getElementById('det-estado').innerHTML = chipEstado(r.estado);
+  const score = r.score_gemini != null ? r.score_gemini.toFixed(0) : null;
+  const conf = r.confianza_gemini ? (r.confianza_gemini*100).toFixed(0)+'%' : '—';
+  const scoreColor = r.score_gemini>=80?'var(--green)':r.score_gemini>=60?'var(--yellow)':'var(--red)';
+  document.getElementById('det-confianza').innerHTML = score
+    ? `<span style="color:${scoreColor}">${score}<small style="font-size:12px;opacity:.6">/100</small></span> <span style="font-size:12px;color:var(--txt3)">${conf}</span>`
+    : conf;
+  document.getElementById('det-confianza').style.color = 'inherit';
+  document.getElementById('det-fecha').textContent = fmt(r.fecha_procesado);
+  document.getElementById('det-alertas').innerHTML = flags(r);
+  const resWrap = document.getElementById('det-resumen-wrap');
+  if(r.resumen_conclusion){
+    document.getElementById('det-resumen').textContent = r.resumen_conclusion;
+    resWrap.style.display='block';
+  } else { resWrap.style.display='none'; }
+  const pdfLink = document.getElementById('det-pdf-link');
+  // Show PDF download if we have an informe ID
+  pdfLink.href = `/api/pdf/descargar/${id}`;
+  pdfLink.style.display = 'inline-block';
+  const bg = document.getElementById('det-modal-bg');
+  bg.style.display='flex';
+  requestAnimationFrame(()=>{ bg.style.opacity='1'; });
+}
+
+function cerrarDetalle(e){
+  if(e && e.target !== document.getElementById('det-modal-bg')) return;
+  document.getElementById('det-modal-bg').style.display='none';
+}
+
 document.addEventListener('DOMContentLoaded', cargar);
 </script>
 {% endblock %}

@@ -25,15 +25,37 @@ MCP_MONGO_URL   = os.getenv("MCP_MONGO_URL",   "http://localhost:8081/mcp")
 
 # ── Cliente MCP genérico ───────────────────────────────────────────────────────
 
-def _mcp_call(url: str, tool: str, args: dict, timeout: int = 8) -> dict:
-    """Llama a un servidor MCP y retorna el resultado parseado."""
+def _get_identity_token(audience: str) -> str:
+    """Obtiene un Identity Token de Google Cloud para autenticar llamadas Cloud Run → Cloud Run."""
     try:
+        import urllib.request
+        meta_url = (f"http://metadata.google.internal/computeMetadata/v1/instance/"
+                    f"service-accounts/default/identity?audience={audience}")
+        req = urllib.request.Request(meta_url, headers={"Metadata-Flavor": "Google"})
+        return urllib.request.urlopen(req, timeout=3).read().decode()
+    except Exception:
+        return ""  # Fuera de GCP (desarrollo local) — no hay token
+
+
+def _mcp_call(url: str, tool: str, args: dict, timeout: int = 8) -> dict:
+    """Llama a un servidor MCP con autenticación IAM (Cloud Run → Cloud Run)."""
+    try:
+        # Derivar audience del URL (hasta el path base)
+        from urllib.parse import urlparse
+        parsed = urlparse(url)
+        audience = f"{parsed.scheme}://{parsed.netloc}"
+        token = _get_identity_token(audience)
+
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+
         resp = requests.post(url, json={
             "jsonrpc": "2.0",
             "id": 1,
             "method": "tools/call",
             "params": {"name": tool, "arguments": args}
-        }, timeout=timeout)
+        }, headers=headers, timeout=timeout)
         data = resp.json()
         if "error" in data:
             log.warning("MCP error en %s/%s: %s", url, tool, data["error"])

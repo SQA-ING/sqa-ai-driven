@@ -630,24 +630,22 @@ async function agregarMiembro(proyId) {
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  cargarTodo();
-  // ── Hash navigation: sidebar "Projects" link → activar tab proyectos ──────
-  const hash = window.location.hash;
+function activarTabPorHash(hash) {
   if (hash === '#proyectos' || hash === '#tab-proyectos' || hash === '#pane-proyectos') {
-    // Mostrar el tab button de proyectos momentáneamente para poder activarlo
     const tabBtn = document.getElementById('tab-btn-proyectos');
     if (tabBtn) {
       tabBtn.style.display = 'inline-flex';
       ejecutarCambioTab('proyectos', tabBtn);
-      tabBtn.style.display = 'none'; // volver a ocultar el botón después
     }
-    // Scroll suave a la sección
-    setTimeout(() => {
-      const pane = document.getElementById('pane-proyectos');
-      if (pane) pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 300);
   }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  cargarTodo().then(() => activarTabPorHash(window.location.hash));
+});
+
+window.addEventListener('hashchange', () => {
+  activarTabPorHash(window.location.hash);
 });
 </script>
 {% endblock %}

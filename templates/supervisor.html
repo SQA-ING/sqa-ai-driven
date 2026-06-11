@@ -329,21 +329,6 @@
   </div>
 </div>
 
-<!-- ── Charts Row ───────────────────────────────────────────────────── -->
-<div id="charts-row" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
-  <div class="card" style="padding:16px;">
-    <div style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;" data-i18n="chart_trend">Tendencia 30 días</div>
-    <canvas id="chart-tendencia" height="120"></canvas>
-  </div>
-  <div class="card" style="padding:16px;">
-    <div style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;" data-i18n="chart_status">Distribución de Estados</div>
-    <canvas id="chart-donut" height="120"></canvas>
-  </div>
-  <div class="card" style="padding:16px;">
-    <div style="font-size:11px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;" data-i18n="chart_defects">Top Defectos Detectados</div>
-    <canvas id="chart-defectos" height="120"></canvas>
-  </div>
-</div>
 
 <!-- Tabs -->
 <div class="main-tabs">
@@ -481,6 +466,63 @@
   </div>
 </div>
 
+<!-- ── Onboarding Modal ─────────────────────────────────────── -->
+<div id="onboarding-bg" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);align-items:center;justify-content:center;">
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;width:min(540px,94vw);padding:32px 32px 24px;position:relative;">
+
+    <!-- Lang switch -->
+    <div style="position:absolute;top:16px;right:16px;display:flex;gap:4px;">
+      <button id="onb-lang-es" onclick="onbSetLang('es')"
+        style="padding:4px 10px;border-radius:6px;border:1px solid var(--border);font-size:11px;font-weight:700;cursor:pointer;background:var(--accent);color:#fff;">ES</button>
+      <button id="onb-lang-en" onclick="onbSetLang('en')"
+        style="padding:4px 10px;border-radius:6px;border:1px solid var(--border);font-size:11px;font-weight:700;cursor:pointer;background:var(--bg3);color:var(--txt2);">EN</button>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+      <div style="width:40px;height:40px;background:var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;">⚡</div>
+      <div>
+        <div id="onb-title" style="font-size:18px;font-weight:700;">Bienvenido a SQA AI-Driven</div>
+        <div id="onb-subtitle" style="font-size:12px;color:var(--txt3);">Sistema de inspección de calidad con IA para proyectos mineros EPC</div>
+      </div>
+    </div>
+
+    <div style="display:grid;gap:12px;margin-bottom:24px;">
+      <div style="background:var(--bg3);border-radius:8px;padding:14px;display:flex;gap:14px;align-items:flex-start;">
+        <div style="font-size:22px;min-width:28px;">📄</div>
+        <div>
+          <div id="onb-c1-title" style="font-weight:600;font-size:13px;margin-bottom:3px;">Subir PDF de Inspección</div>
+          <div id="onb-c1-desc" style="font-size:12px;color:var(--txt3);">Sube un informe FAT/ITP/NDT y Gemini 2.5 Flash extraerá defectos, generará una NCR y puntuará la inspección automáticamente.</div>
+        </div>
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:14px;display:flex;gap:14px;align-items:flex-start;">
+        <div style="font-size:22px;min-width:28px;">🤖</div>
+        <div>
+          <div id="onb-c2-title" style="font-weight:600;font-size:13px;margin-bottom:3px;">Consultar el Agente SQA</div>
+          <div id="onb-c2-desc" style="font-size:12px;color:var(--txt3);">Usa el agente IA para consultar cualquier inspección, comparar proveedores o analizar el riesgo de NCRs abiertas en todos los proyectos.</div>
+        </div>
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:14px;display:flex;gap:14px;align-items:flex-start;">
+        <div style="font-size:22px;min-width:28px;">📊</div>
+        <div>
+          <div id="onb-c3-title" style="font-weight:600;font-size:13px;margin-bottom:3px;">Monitorear y Decidir</div>
+          <div id="onb-c3-desc" style="font-size:12px;color:var(--txt3);">Revisa los hallazgos de IA, aprueba o rechaza inspecciones y haz seguimiento de todas las NCRs y alertas en la cadena de suministro BHP.</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--txt3);cursor:pointer;">
+        <input type="checkbox" id="onb-no-show" style="cursor:pointer;">
+        <span id="onb-no-show-lbl">No mostrar de nuevo</span>
+      </label>
+      <button onclick="cerrarOnboarding()" id="onb-btn-start"
+        style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px 24px;font-size:13px;font-weight:700;cursor:pointer;">
+        Comenzar →
+      </button>
+    </div>
+  </div>
+</div>
+
 {% endblock %}
 
 {% block scripts %}
@@ -490,7 +532,7 @@ let _todos = [], _rolActual = '';
 // ── NCR Lifecycle helpers ────────────────────────────────────────────────
 const NCR_ESTADOS = ['abierta','reconocida','en_proceso','cerrada'];
 const NCR_ESTADO_COLORS = { abierta:'#ef4444', reconocida:'#f59e0b', en_proceso:'#38bdf8', cerrada:'#10b981' };
-const NCR_ESTADO_ES = { abierta:'Abierta', reconocida:'Reconocida', en_proceso:'En proceso', cerrada:'Cerrada' };
+const NCR_ESTADO_ES = { abierta:'Abrir', reconocida:'Reconocida', en_proceso:'En proceso', cerrada:'Cerrada' };
 const NCR_ESTADO_EN = { abierta:'Open', reconocida:'Acknowledged', en_proceso:'In Progress', cerrada:'Closed' };
 
 function ncrEstadoColor(e) { return NCR_ESTADO_COLORS[e||'abierta'] || '#ef4444'; }
@@ -524,7 +566,7 @@ async function cambiarEstadoNcr(id, estadoActual) {
   mo.querySelector('#ncr-sel-wrap').appendChild(sel);
   mo.querySelector('#ncr-save-btn').onclick = async () => {
     const nuevo = sel.value;
-    const res = await fetch(\`/api/ncr/estado/\${id}\`, {
+    const res = await fetch('/api/ncr/estado/' + id, {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({estado: nuevo})
     });
@@ -569,14 +611,19 @@ function confBar(v) {
 
 // ── Cargar datos ────────────────────────────────────────────────────────────
 async function cargarResumen() {
-  const r=await fetch('/api/dashboard/resumen?'+_pf()).then(r=>r.json());
-  document.getElementById('kpi-total').textContent=r.total??'0';
-  document.getElementById('kpi-aprobados').textContent=r.aprobados??'0';
-  document.getElementById('kpi-rechazados').textContent=r.rechazados??'0';
-  document.getElementById('kpi-alertas').textContent=r.alertas_abiertas??'0';
-  document.getElementById('kpi-ncr').textContent=r.informes_con_ncr??'0';
-  const nb=document.getElementById('nb-alertas');
-  if(nb&&r.alertas_abiertas>0){nb.textContent=r.alertas_abiertas;nb.classList.remove('hidden');}
+  try {
+    const res = await fetch('/api/dashboard/resumen?'+_pf());
+    if (!res.ok) { console.error('cargarResumen HTTP', res.status); return; }
+    const r = await res.json();
+    if (r.error) { console.error('cargarResumen error:', r.error); return; }
+    document.getElementById('kpi-total').textContent=r.total??'0';
+    document.getElementById('kpi-aprobados').textContent=r.aprobados??'0';
+    document.getElementById('kpi-rechazados').textContent=r.rechazados??'0';
+    document.getElementById('kpi-alertas').textContent=r.alertas_abiertas??'0';
+    document.getElementById('kpi-ncr').textContent=r.informes_con_ncr??'0';
+    const nb=document.getElementById('nb-alertas');
+    if(nb&&r.alertas_abiertas>0){nb.textContent=r.alertas_abiertas;nb.classList.remove('hidden');}
+  } catch(e) { console.error('cargarResumen exception:', e); }
 }
 
 async function cargarInformes() {
@@ -590,7 +637,7 @@ async function cargarInformes() {
     if (!res.ok) {
       const txt = await res.text();
       tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--red);font-size:12px;">
-        HTTP ${res.status} — <button onclick="cargarInformes()" style="color:var(--accent);background:none;border:none;cursor:pointer;">🔄 Reintentar</button>
+        HTTP ${res.status} — <button onclick="cargarInformes()" style="color:var(--accent);background:none;border:none;cursor:pointer;">Reintentar</button>
       </td></tr>`;
       console.error('informes_recientes HTTP error:', res.status, txt.substring(0,200));
       return;
@@ -599,18 +646,23 @@ async function cargarInformes() {
     if (!Array.isArray(inf)) {
       tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--red);font-size:12px;">
         Error: ${inf.error||'respuesta inesperada'} —
-        <button onclick="cargarInformes()" style="color:var(--accent);background:none;border:none;cursor:pointer;">🔄 Reintentar</button>
+        <button onclick="cargarInformes()" style="color:var(--accent);background:none;border:none;cursor:pointer;">Reintentar</button>
       </td></tr>`;
       console.error('informes_recientes no-array:', inf);
       return;
     }
     _todos = inf;
     document.getElementById('tb-inf').textContent = inf.length;
-    renderTabla(inf);
+    console.log('cargarInformes: got', inf.length, 'rows, calling renderTabla');
+    try { renderTabla(inf); } catch(rtErr) {
+      console.error('renderTabla threw:', rtErr);
+      const tbody = document.getElementById('tbody-main');
+      if(tbody) tbody.innerHTML = `<tr><td colspan="12" style="color:#f87171;padding:16px;font-size:12px;">renderTabla error: ${rtErr.message}</td></tr>`;
+    }
   } catch(e) {
     tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--red);font-size:12px;">
       Error de red: ${e.message} —
-      <button onclick="cargarInformes()" style="color:var(--accent);background:none;border:none;cursor:pointer;">🔄 Reintentar</button>
+      <button onclick="cargarInformes()" style="color:var(--accent);background:none;border:none;cursor:pointer;">Reintentar</button>
     </td></tr>`;
     console.error('cargarInformes exception:', e);
   }
@@ -1039,7 +1091,7 @@ function cambiarProyecto() {
 
 function _pf() { return _proyectoFiltro ? `&proyecto_id=${_proyectoFiltro}` : ''; }
 
-async function cargarTodo(){cargarResumen();cargarInformes();cargarAlertas();cargarProveedores();cargarCharts();}
+async function cargarTodo(){cargarResumen();cargarInformes();cargarAlertas();cargarProveedores();}
 
 async function cargarDemoData() {
   const btn = document.getElementById('btn-demo');
@@ -1217,7 +1269,7 @@ function abrirRiskScore() {
   });
 }
 function cerrarRiskScore() { document.getElementById('modal-risk').style.display='none'; }
-document.getElementById('modal-risk').addEventListener('click', e => { if(e.target===e.currentTarget) cerrarRiskScore(); });
+document.getElementById('modal-risk')?.addEventListener('click', e => { if(e.target===e.currentTarget) cerrarRiskScore(); });
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  MEJORA #4 — CHAT CON DASHBOARD
@@ -1227,7 +1279,7 @@ function abrirDashboardChat() {
   setTimeout(()=>document.getElementById('dash-chat-input').focus(),100);
 }
 function cerrarDashboardChat() { document.getElementById('modal-dash-chat').style.display='none'; }
-document.getElementById('modal-dash-chat').addEventListener('click', e => { if(e.target===e.currentTarget) cerrarDashboardChat(); });
+document.getElementById('modal-dash-chat')?.addEventListener('click', e => { if(e.target===e.currentTarget) cerrarDashboardChat(); });
 
 function quickDashChat(txt) {
   document.getElementById('dash-chat-input').value = txt;
@@ -1344,97 +1396,73 @@ async function verScorecard(nombreEnc) {
 
 <!-- ── Chart.js ─────────────────────────────────────────────────────── -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+
 <script>
-let _chartTendencia = null, _chartDonut = null, _chartDefectos = null;
+// ── Onboarding ────────────────────────────────────────────────
+const ONB_TEXTS = {
+  es: {
+    title: 'Bienvenido a SQA AI-Driven',
+    subtitle: 'Sistema de inspección de calidad con IA para proyectos mineros EPC',
+    c1_title: 'Subir PDF de Inspección',
+    c1_desc: 'Sube un informe FAT/ITP/NDT y Gemini 2.5 Flash extraerá defectos, generará una NCR y puntuará la inspección automáticamente.',
+    c2_title: 'Consultar el Agente SQA',
+    c2_desc: 'Usa el agente IA para consultar cualquier inspección, comparar proveedores o analizar el riesgo de NCRs abiertas en todos los proyectos.',
+    c3_title: 'Monitorear y Decidir',
+    c3_desc: 'Revisa los hallazgos de IA, aprueba o rechaza inspecciones y haz seguimiento de todas las NCRs y alertas en la cadena de suministro BHP.',
+    no_show: 'No mostrar de nuevo',
+    btn: 'Comenzar →'
+  },
+  en: {
+    title: 'Welcome to SQA AI-Driven',
+    subtitle: 'AI-powered quality inspection system for mining EPC projects',
+    c1_title: 'Upload Inspection PDF',
+    c1_desc: 'Upload a FAT/ITP/NDT report and Gemini 2.5 Flash will extract defects, generate an NCR, and score the inspection automatically.',
+    c2_title: 'Ask the SQA Agent',
+    c2_desc: 'Use the AI agent to query any inspection, compare suppliers, or get a risk analysis of open NCRs across all projects.',
+    c3_title: 'Monitor & Decide',
+    c3_desc: 'Review AI findings, approve or reject inspections, and track all NCRs and alerts across BHP supply chain projects.',
+    no_show: "Don't show again",
+    btn: 'Get Started →'
+  }
+};
 
-async function cargarCharts() {
-  try {
-    const pf = typeof _pf === 'function' ? _pf() : '';
-    const data = await fetch('/api/dashboard/tendencia?dias=30' + pf).then(r => r.json());
-    if (!data || !data.serie) return;
-
-    const labels  = data.serie.map(d => d.dia.slice(5));  // MM-DD
-    const aprobados  = data.serie.map(d => d.aprobados);
-    const rechazados = data.serie.map(d => d.rechazados);
-    const scoreAvg   = data.serie.map(d => d.score_avg);
-
-    const GRID_COLOR   = 'rgba(255,255,255,0.05)';
-    const TICK_COLOR   = '#64748b';
-    const baseOpts = {
-      responsive: true, maintainAspectRatio: true,
-      plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 10 } } },
-      scales: {
-        x: { grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR, font: { size: 10 }, maxTicksLimit: 8 } },
-        y: { grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR, font: { size: 10 } }, beginAtZero: true }
-      }
-    };
-
-    // ── Línea de tendencia ─────────────────────────────────────────
-    const ctxL = document.getElementById('chart-tendencia')?.getContext('2d');
-    if (ctxL) {
-      if (_chartTendencia) _chartTendencia.destroy();
-      _chartTendencia = new Chart(ctxL, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [
-            { label: _t('kpi_approved') || 'Aprobados',  data: aprobados,  borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.08)', tension: 0.4, fill: true, pointRadius: 2 },
-            { label: _t('kpi_rejected') || 'Rechazados', data: rechazados, borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.08)',   tension: 0.4, fill: true, pointRadius: 2 },
-          ]
-        },
-        options: { ...baseOpts, plugins: { ...baseOpts.plugins, tooltip: { mode: 'index', intersect: false } } }
-      });
-    }
-
-    // ── Donut de estados ───────────────────────────────────────────
-    const ctxD = document.getElementById('chart-donut')?.getContext('2d');
-    if (ctxD) {
-      if (_chartDonut) _chartDonut.destroy();
-      const dist = data.distribucion || {};
-      const dLabels = Object.keys(dist).map(k => _t('state_' + k) || k);
-      const dVals   = Object.values(dist);
-      const COLORS  = { aprobado:'#10b981', rechazado:'#ef4444', en_espera:'#f59e0b', revisar:'#8b5cf6' };
-      const dColors = Object.keys(dist).map(k => COLORS[k] || '#64748b');
-      _chartDonut = new Chart(ctxD, {
-        type: 'doughnut',
-        data: { labels: dLabels, datasets: [{ data: dVals, backgroundColor: dColors, borderWidth: 0, hoverOffset: 4 }] },
-        options: {
-          responsive: true, maintainAspectRatio: true, cutout: '68%',
-          plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 10, padding: 8 } } }
-        }
-      });
-    }
-
-    // ── Barras de defectos ─────────────────────────────────────────
-    const ctxB = document.getElementById('chart-defectos')?.getContext('2d');
-    if (ctxB && data.defectos_top?.length) {
-      if (_chartDefectos) _chartDefectos.destroy();
-      const defLabels = data.defectos_top.map(d => (d.tipo||'').substring(0,18));
-      const defVals   = data.defectos_top.map(d => d.n);
-      _chartDefectos = new Chart(ctxB, {
-        type: 'bar',
-        data: {
-          labels: defLabels,
-          datasets: [{ label: _t('col_defect_desc') || 'Defectos', data: defVals,
-            backgroundColor: 'rgba(139,92,246,0.7)', borderRadius: 4, borderSkipped: false }]
-        },
-        options: {
-          ...baseOpts, indexAxis: 'y',
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { grid: { color: GRID_COLOR }, ticks: { color: TICK_COLOR, font: { size: 10 } } },
-            y: { grid: { display: false }, ticks: { color: TICK_COLOR, font: { size: 10 } } }
-          }
-        }
-      });
-    } else if (ctxB) {
-      // Sin datos de defectos — mensaje
-      ctxB.canvas.parentElement.innerHTML += '<div style="color:var(--txt3);font-size:12px;text-align:center;margin-top:20px;">' + (_t('no_data') || 'Sin datos') + '</div>';
-    }
-  } catch(e) { console.warn('cargarCharts error:', e); }
+function onbSetLang(lang) {
+  const t = ONB_TEXTS[lang];
+  document.getElementById('onb-title').textContent       = t.title;
+  document.getElementById('onb-subtitle').textContent    = t.subtitle;
+  document.getElementById('onb-c1-title').textContent    = t.c1_title;
+  document.getElementById('onb-c1-desc').textContent     = t.c1_desc;
+  document.getElementById('onb-c2-title').textContent    = t.c2_title;
+  document.getElementById('onb-c2-desc').textContent     = t.c2_desc;
+  document.getElementById('onb-c3-title').textContent    = t.c3_title;
+  document.getElementById('onb-c3-desc').textContent     = t.c3_desc;
+  document.getElementById('onb-no-show-lbl').textContent = t.no_show;
+  document.getElementById('onb-btn-start').textContent   = t.btn;
+  // Highlight active button
+  document.getElementById('onb-lang-es').style.background = lang === 'es' ? 'var(--accent)' : 'var(--bg3)';
+  document.getElementById('onb-lang-en').style.background = lang === 'en' ? 'var(--accent)' : 'var(--bg3)';
+  document.getElementById('onb-lang-es').style.color = lang === 'es' ? '#fff' : 'var(--txt2)';
+  document.getElementById('onb-lang-en').style.color = lang === 'en' ? '#fff' : 'var(--txt2)';
+  localStorage.setItem('sqa_onb_lang', lang);
 }
 
-// Llamar charts junto con el resto del dashboard
-document.addEventListener('DOMContentLoaded', () => { cargarCharts(); });
+function cerrarOnboarding() {
+  if (document.getElementById('onb-no-show')?.checked) {
+    localStorage.setItem('sqa_onb_done', '1');
+  }
+  document.getElementById('onboarding-bg').style.display = 'none';
+}
+document.addEventListener('DOMContentLoaded', () => {
+  if (!localStorage.getItem('sqa_onb_done')) {
+    setTimeout(() => {
+      const bg = document.getElementById('onboarding-bg');
+      if (bg) {
+        bg.style.display = 'flex';
+        // Aplicar idioma guardado (default ES)
+        onbSetLang(localStorage.getItem('sqa_onb_lang') || 'es');
+      }
+    }, 800);
+  }
+});
 </script>
 {% endblock %}
